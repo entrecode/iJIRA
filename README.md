@@ -1,6 +1,8 @@
+<a href="https://entrecode.github.io/iJIRA/"><img src="docs/banner.webp" width="100%" alt="iJIRA: Jira without the gray. Feels like a Mac app. Because it is one. Daneben der Newsfeed der App in der Menüleiste."></a>
+
 # iJIRA
 
-Native macOS-App, die die wichtigsten JIRA-Funktionen messenger-artig auf den Mac bringt.
+Native macOS-App, die die wichtigsten JIRA-Funktionen messenger-artig auf den Mac bringt. Mehr auf der Projektseite: **[entrecode.github.io/iJIRA](https://entrecode.github.io/iJIRA/)**
 
 ## Download
 
@@ -57,7 +59,7 @@ Lokale Builds tragen die Fallback-Version aus der `project.yml`. Die echte Versi
 
 `scripts/screenshots.sh` erzeugt die Screenshots der Projektseite (`site/shots/`): die echte App mit erfundenen Daten, auf Englisch, dunkel, vor dem Neon-Hintergrund des App-Icons. Dafür baut das Skript eine Debug-Variante mit eigener Bundle-ID (`de.entrecode.iJIRA.demo`) und eigenem URL-Schema (`ijira-demo://`). Diese Variante beantwortet jede Anfrage an Jira und Harvest aus `iJIRA/Demo/DemoWorld.swift` (ein fiktives Team mit dem Projekt NOVA), geht nicht ins Netz, liest den Schlüsselbund nicht und nutzt einen eigenen Datenordner (`~/Library/Application Support/iJIRA Demo`). Die installierte App darf dabei weiterlaufen. Im Release-Build ist der Demo-Modus nicht enthalten.
 
-Einzelne Szenen neu aufnehmen: `scripts/screenshots.sh site/shots timelog review`. Zum Ausprobieren ohne Skript: die Demo-Variante wie im Skript bauen und mit `-DemoScene board|issue|review|feed|conversation|timelog` starten (`timelog` ist das Issue mit offenem Harvest-Popover). Das Terminal braucht Rechte für Bildschirmaufnahme und Bedienungshilfen; dazu `cwebp` und ImageMagick (`brew install webp imagemagick`).
+Einzelne Szenen neu aufnehmen: `scripts/screenshots.sh site/shots timelog review`. Das Banner oben in diesem README (`docs/banner.webp`) baut `swift scripts/generate-banner.swift` aus dem Newsfeed-Screenshot; nach neuen Screenshots erneut ausführen. Zum Ausprobieren ohne Skript: die Demo-Variante wie im Skript bauen und mit `-DemoScene board|issue|review|feed|conversation|timelog` starten (`timelog` ist das Issue mit offenem Harvest-Popover). Das Terminal braucht Rechte für Bildschirmaufnahme und Bedienungshilfen; dazu `cwebp` und ImageMagick (`brew install webp imagemagick`).
 
 ## Releaseprozess
 

@@ -2,8 +2,10 @@
 // Erzeugt das Social-Preview-Bild für GitHub (1280×640) — das Bild, das statt
 // des Organisations-Avatars erscheint, wenn jemand einen Repo-Link teilt.
 // Gleiche Bildsprache wie das App-Icon: Neon-Chevrons auf dunklem Navy.
+// Dasselbe Bild ist das Vorschaubild der Projektseite (og:image).
 //
-//   swift scripts/generate-social-preview.swift [ausgabe.png]
+//   swift scripts/generate-social-preview.swift [ausgabe.png|.jpg]
+//   swift scripts/generate-social-preview.swift site/social-preview.jpg
 //
 // GitHub nimmt das Bild nur über die Weboberfläche entgegen (es gibt dafür
 // keine API): Repo → Settings → General → Social preview → Edit → Upload.
@@ -20,7 +22,7 @@ enum Design {
     static let glow: CGFloat = 0.055
 
     static let title = "iJIRA"
-    static let subtitle = "JIRA als Messenger — nativ für den Mac"
+    static let subtitle = "Jira without the gray. A native Mac app."
 }
 
 extension NSColor {
@@ -124,7 +126,9 @@ draw(width: CGFloat(width), height: CGFloat(height))
 NSGraphicsContext.current?.flushGraphics()
 NSGraphicsContext.restoreGraphicsState()
 
-guard let data = rep.representation(using: .png, properties: [:]) else {
+let jpeg = ["jpg", "jpeg"].contains(URL(fileURLWithPath: outputPath).pathExtension.lowercased())
+guard let data = jpeg ? rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
+                      : rep.representation(using: .png, properties: [:]) else {
     fatalError("PNG-Encoding fehlgeschlagen")
 }
 try! data.write(to: URL(fileURLWithPath: outputPath))

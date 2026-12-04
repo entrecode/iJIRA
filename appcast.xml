@@ -3,6 +3,101 @@
     <channel>
         <title>iJIRA</title>
         <item>
+            <title>1.6.0</title>
+            <pubDate>Fri, 04 Dec 2026 16:22:54 +0100</pubDate>
+            <link>https://github.com/entrecode/iJIRA</link>
+            <sparkle:version>83</sparkle:version>
+            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[
+### Neu
+
+- **Sechs Sprachen:** iJIRA gibt es jetzt auf Deutsch, Englisch, Spanisch,
+  Französisch, Japanisch und Portugiesisch (Brasilien). Die App folgt der
+  Sprache des Systems; passt keine davon, startet sie auf Englisch.
+- **Einrichtung im Hauptfenster:** Beim ersten Start, nach „Trennen“ und wenn
+  Jira die Anmeldung ablehnt, zeigt das Hauptfenster das Verbindungsformular
+  mit kurzer Anleitung zum API-Token.
+- **Hilfe-Menü:** „Problem melden …“ und „Funktion vorschlagen …“ öffnen ein
+  GitHub-Issue mit passender Vorlage; App- und macOS-Version sind schon
+  eingetragen. Dazu Links auf Versionshinweise und Projektseite.
+- **„Fertig ab“ in Review & Plan:** Pro Board lässt sich wählen, ab welcher
+  Spalte Issues als fertig zählen. Ohne Auswahl entscheidet Jiras
+  Status-Kategorie „Erledigt“.
+- **Jira Service Management:** In Service-Projekten wählt man unter dem
+  Kommentarfeld „Intern“ oder „An Kunden“. Standard ist die interne Notiz –
+  bisher ging jede Antwort aus der App öffentlich an den Kunden. Interne und
+  auf eine Rolle oder Gruppe beschränkte Kommentare sind gekennzeichnet.
+- **Pflichtfelder beim Anlegen:** Verlangt Jira für einen Issue-Typ Felder,
+  die der Dialog nicht kennt, sagt er das und öffnet auf Wunsch Jiras eigene
+  Maske, vorbelegt mit Titel und Beschreibung.
+
+### Geändert
+
+- **Was in Review & Plan als fertig zählt:** Bisher waren es fest die beiden
+  letzten Board-Spalten, jetzt standardmäßig nur Spalten mit Status der
+  Kategorie „Erledigt“. Wer z. B. eine Test- oder Review-Spalte mitzählen will,
+  stellt das einmal über „Fertig ab“ ein.
+- **Zeitzone und Datumsformat:** Uhrzeiten, Kalendertage (auch Harvest) und
+  Sprintzeiträume richten sich nach Zeitzone und Region des Macs statt fest
+  nach Deutschland.
+- **Site-URL:** Es genügt der Name vor `.atlassian.net`; ein eingefügter
+  Board- oder Issue-Link wird auf die Adresse der Site gekürzt.
+- **Abgelehnte Anmeldung:** Die Meldung weist darauf hin, dass API-Tokens nach
+  spätestens einem Jahr ablaufen und gesperrt sein können.
+- **Ticket-Karten:** Beim Senden wird aus einem nackten `ABC-123` nur noch dann
+  eine Ticket-Karte, wenn es das Projekt gibt; „UTF-8“ oder „SHA-256“ bleiben
+  Text.
+- **Fehlende Berechtigung:** Ein Issue, das es nicht gibt oder das man nicht
+  sehen darf, meldet das jetzt so, statt nach der Site-URL zu fragen.
+- **Personensuche:** Findet die Suche beim Zuweisen oder Erwähnen kaum
+  jemanden, fragt sie Jira – für Firmen mit mehr Personen, als die App
+  vorlädt.
+- **Icons für Typ und Priorität** erkennen die Standard-Typen und
+  -Prioritäten auch, wenn Jira ihre Namen in eine andere Sprache übersetzt.
+
+### Behoben
+
+- **Boards ohne Sprints:** Team-managed Boards ohne aktivierte Sprints laden
+  wie Kanban-Boards, statt bei „Lade Board …“ hängen zu bleiben. Scheitert ein
+  Board, zeigt es den Fehler mit „Erneut versuchen“.
+- **Panels:** Info-, Warn-, Fehler- und Erfolgs-Panels haben jetzt ihre
+  eigene Farbe (bisher waren alle blau) und behalten beim Bearbeiten der
+  Beschreibung ihren Typ.
+- **„Stand in 0 s“:** Frisch geladene Daten zeigen „gerade eben“.
+- **Ticket-Links in der Vorschau:** Im Newsfeed und in Mitteilungen fehlte an
+  der Stelle eines Smart Links der Text („erledigt in .“). Jetzt steht dort der
+  Key bzw. die Adresse.
+- **Harvest-Popover:** Unter den Zeit-Knöpfen standen Projekt und Aufgabe als
+  Nummern („Projekt 501 · Task 601“), solange die Einstellungen seit dem Start
+  nicht offen waren. Jetzt stehen dort die Namen.
+- **Projektliste:** Der Neues-Issue-Dialog lädt alle Projekte, nicht nur die
+  ersten 200.
+- **Beschreibung bearbeiten verliert nichts mehr:** Bilder, Anhänge, Panels,
+  Ausklappbereiche, Tabellen, Datum, Status, farbiger Text, Smart-Links und
+  Makros stehen im Editor als graue Pille an ihrer Stelle und kommen beim
+  Sichern unverändert zurück, statt ans Ende zu rücken oder wegzufallen.
+  Pillen lassen sich verschieben und löschen. Außerdem bleiben leere Absätze,
+  Leerzeilen, geschützte Leerzeichen, Spaltenbreiten, die Umbruch-Option von
+  Code-Blöcken sowie Keys und URLs, die in Jira reiner Text sind, erhalten.
+  Gilt auch für das Testplan-Feld.
+- **Datum in der Issue-Ansicht:** Datumsangaben in Beschreibung und
+  Kommentaren werden angezeigt (fehlten bisher).
+- **Statuswechsel nach „Erledigt“:** Hat der Übergang in Jira eine Maske mit
+  Resolution, setzt die App sie wie Jiras Dialog vor. Bisher landeten solche
+  Issues ohne Resolution in „Done“ und galten in Filtern weiter als offen.
+  Verlangt die Maske weitere Angaben, sagt die Meldung, dass das nur in Jira
+  geht.
+- **Neues Issue mit Team:** Das vorbelegte Team geht nur noch mit, wenn der
+  Issue-Typ ein Team-Feld hat – sonst lehnte Jira das ganze Issue ab.
+- **Boards mit mehr als 100 eigenen Issues** werden weitergeblättert statt
+  abgeschnitten.
+
+]]></description>
+            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.6.0/iJIRA-1.6.0.zip" length="4124657" type="application/octet-stream" sparkle:edSignature="1GJtJOGHj9uOy2fAobJVtQNnN/J0J1anl0o0nm8P3qwT6UKaY2D1btISd41qByGM256xXxF0rm73XApaAWHmDA=="/>
+        </item>
+        <item>
             <title>1.5.0</title>
             <pubDate>Fri, 04 Dec 2026 11:01:03 +0100</pubDate>
             <link>https://github.com/entrecode/iJIRA</link>
@@ -84,38 +179,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.4.0/iJIRA-1.4.0.zip" length="3837630" type="application/octet-stream" sparkle:edSignature="TOGHtfwPgAl8HINvBM9N4AJBWZRvWGi9NZQ7t2XWMgAfKPyVGT1gjeUTPoaUvyGFKOBUcMUN1BIsQ2f4KnlXDw=="/>
-        </item>
-        <item>
-            <title>1.3.0</title>
-            <pubDate>Tue, 13 Oct 2026 09:33:52 +0200</pubDate>
-            <link>https://github.com/entrecode/iJIRA</link>
-            <sparkle:version>66</sparkle:version>
-            <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[
-### Neu
-
-- **Archivierte Issues erkennbar:** Ein Banner über dem Titel zeigt an, wenn
-  ein Issue archiviert ist (wann und von wem). Solange es archiviert ist, sind
-  alle Eingabefelder gesperrt. Mit „Aus dem Archiv holen“ lässt es sich direkt
-  wiederherstellen.
-
-### Behoben
-
-- **Falscher Anmeldefehler:** Fehlte nur die Berechtigung für eine Aktion
-  (HTTP 403, z. B. bei archivierten Issues), meldete die App „Anmeldung
-  fehlgeschlagen – E-Mail oder API-Token prüfen“. Jetzt erscheint Jiras
-  eigentliche Fehlermeldung.
-
-- **Update-Dialog auf Deutsch:** Der Update-Dialog (Sparkle) erschien auf
-  Englisch, weil die App macOS gegenüber nur Englisch als Sprache angab.
-  iJIRA ist jetzt als deutschsprachig ausgewiesen; damit erscheinen auch
-  System-Texte wie Standard-Menüeinträge auf Deutsch. Wirkt ab dem Update
-  *nach* dieser Version — den Dialog zeigt immer die gerade installierte App.
-
-]]></description>
-            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.3.0/iJIRA-1.3.0.zip" length="3781835" type="application/octet-stream" sparkle:edSignature="1kABSA99UjCQlsJTrF2Y4U3IvOX1JNFHvY+ck/Hg7gGXTp9DZib8Sj9VyioI0uTXiKuhEcgsoaFN5L3RtrXwCg=="/>
         </item>
     </channel>
 </rss>

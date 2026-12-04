@@ -23,9 +23,9 @@ enum NewsfeedPlacement: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .menuBar: return "Menüleisten-Symbol"
-        case .mainWindow: return "Glocke im Hauptfenster"
-        case .both: return "Beides"
+        case .menuBar: return String(localized: "Menüleisten-Symbol")
+        case .mainWindow: return String(localized: "Glocke im Hauptfenster")
+        case .both: return String(localized: "Beides")
         }
     }
 }

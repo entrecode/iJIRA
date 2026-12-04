@@ -76,7 +76,8 @@ struct IssueMetaSection: View {
     @State private var showSprintPicker = false
 
     var body: some View {
-        SectionCard(title: "Details", systemImage: "list.bullet.rectangle") {
+        SectionCard(title: String(localized: "Details", comment: "Kartentitel in der Issue-Ansicht"),
+                    systemImage: "list.bullet.rectangle") {
             // Zwei Spalten: links Personen/Hierarchie, rechts Klassifizierung.
             Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 10) {
                 GridRow {
@@ -217,7 +218,7 @@ struct IssueMetaSection: View {
             OptionsPopover(
                 items: model.teamOptions.map { .init(id: $0.id, label: $0.name) },
                 selectedIds: model.teamId.map { [$0] } ?? [],
-                clearLabel: "Kein Team",
+                clearLabel: String(localized: "Kein Team"),
                 emptyLabel: "Keine Teams verfügbar"
             ) { id in
                 let team = model.teamOptions.first { $0.id == id }
@@ -247,7 +248,7 @@ struct IssueMetaSection: View {
             OptionsPopover(
                 items: model.availableSprints.map { .init(id: String($0.id), label: sprintLabel($0)) },
                 selectedIds: model.sprintId.map { [String($0)] } ?? [],
-                clearLabel: "Kein Sprint (Backlog)",
+                clearLabel: String(localized: "Kein Sprint (Backlog)"),
                 emptyLabel: "Keine Sprints verfügbar"
             ) { idString in
                 let sprint = idString.flatMap { id in
@@ -259,7 +260,7 @@ struct IssueMetaSection: View {
     }
 
     private func sprintLabel(_ sprint: SprintDTO) -> String {
-        sprint.state == "future" ? "\(sprint.name) (geplant)" : sprint.name
+        sprint.state == "future" ? String(localized: "\(sprint.name) (geplant)") : sprint.name
     }
 
     // MARK: Labels (editierbar)
@@ -306,7 +307,7 @@ struct IssueMetaSection: View {
         }
     }
 
-    private func metaLabel(_ text: String) -> some View {
+    private func metaLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -323,7 +324,7 @@ struct IssueMetaSection: View {
                 .font(.callout)
                 .lineLimit(2)
         } else {
-            Text("—")
+            Text(verbatim: "—")
                 .font(.callout)
                 .foregroundStyle(.tertiary)
         }
@@ -334,7 +335,7 @@ struct IssueMetaSection: View {
         if let reporter = detail.fields.reporter {
             UserLabel(user: reporter)
         } else {
-            Text("—").font(.callout).foregroundStyle(.tertiary)
+            Text(verbatim: "—").font(.callout).foregroundStyle(.tertiary)
         }
     }
 
@@ -403,7 +404,7 @@ struct IssueMetaSection: View {
             .popover(isPresented: $showParentPicker, arrowEdge: .bottom) {
                 IssueSuggestionPicker(
                     prompt: "Epic/Parent suchen …",
-                    removeLabel: detail.fields.parent != nil ? "Parent entfernen" : nil
+                    removeLabel: detail.fields.parent != nil ? String(localized: "Parent entfernen") : nil
                 ) { key in
                     showParentPicker = false
                     Task { await model.setParent(key: key) }
@@ -464,7 +465,7 @@ struct OptionsPopover: View {
     var multiSelect: Bool = false
     /// „Nichts/entfernen"-Eintrag ganz oben (löst onChoose(nil) aus).
     var clearLabel: String? = nil
-    var emptyLabel: String = "Keine Optionen"
+    var emptyLabel: LocalizedStringKey = "Keine Optionen"
     /// id der Auswahl bzw. nil für den Clear-Eintrag. Bei Mehrfachauswahl
     /// bleibt das Popover offen.
     let onChoose: (String?) -> Void
@@ -671,8 +672,8 @@ struct FixVersionsEditorView: View {
 
             if suggestions.isEmpty {
                 Text(model.projectVersions.isEmpty
-                     ? "Keine Versionen im Projekt"
-                     : "Keine Treffer")
+                     ? String(localized: "Keine Versionen im Projekt")
+                     : String(localized: "Keine Treffer"))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             } else {
@@ -784,7 +785,7 @@ struct PersonPickerView: View {
         .focusOnPopoverDidShow($focused)
     }
 
-    private func row(icon: String, text: String, action: @escaping () -> Void) -> some View {
+    private func row(icon: String, text: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: icon).frame(width: 22)
@@ -802,7 +803,7 @@ struct PersonPickerView: View {
 // MARK: - Issue-Auswahl (Popover mit Picker-Vorschlägen)
 
 struct IssueSuggestionPicker: View {
-    let prompt: String
+    let prompt: LocalizedStringKey
     var removeLabel: String? = nil
     /// Aufruf mit Key — oder nil für „entfernen".
     let onSelect: (String?) -> Void
@@ -896,7 +897,7 @@ struct IssueDescriptionSection: View {
     var body: some View {
         IssueRichTextSection(
             model: model,
-            title: "Beschreibung",
+            title: String(localized: "Beschreibung"),
             systemImage: "text.alignleft",
             document: detail.fields.description,
             emptyText: "Keine Beschreibung",
@@ -906,12 +907,12 @@ struct IssueDescriptionSection: View {
         ) {
             if let onAddTestPlan, let field = model.testPlanField {
                 Button(action: onAddTestPlan) {
-                    Label(field.name ?? "Testplan", systemImage: "plus")
+                    Label(field.name ?? String(localized: "Testplan"), systemImage: "plus")
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
                 .disabled(model.isArchived)
-                .help("\(field.name ?? "Testplan") hinzufügen")
+                .help("\(field.name ?? String(localized: "Testplan")) hinzufügen")
             }
         }
     }
@@ -927,7 +928,7 @@ struct IssueTestPlanSection: View {
     var body: some View {
         IssueRichTextSection(
             model: model,
-            title: model.testPlanField?.name ?? "Testplan",
+            title: model.testPlanField?.name ?? String(localized: "Testplan"),
             systemImage: "checklist",
             document: model.testPlan,
             emptyText: "Kein Testplan",
@@ -950,7 +951,7 @@ struct IssueRichTextSection<Accessory: View>: View {
     let title: String
     let systemImage: String
     let document: ADFNode?
-    let emptyText: String
+    let emptyText: LocalizedStringKey
     var startsEditing = false
     var onEditingEnded: (() -> Void)? = nil
     let save: (String, [[String: Any]]) async -> Bool
@@ -1111,7 +1112,7 @@ struct IssueAttachmentsSection: View {
     @Bindable var model: IssueDetailModel
 
     var body: some View {
-        SectionCard(title: "Anhänge (\(model.attachments.count))", systemImage: "paperclip") {
+        SectionCard(title: String(localized: "Anhänge (\(model.attachments.count))"), systemImage: "paperclip") {
             FlowLayoutLite(spacing: 8) {
                 ForEach(model.attachments) { attachment in
                     AttachmentTile(attachment: attachment,
@@ -1138,7 +1139,7 @@ struct IssueChildrenSection: View {
     @Bindable var model: IssueDetailModel
 
     var body: some View {
-        SectionCard(title: "Untergeordnete Vorgänge (\(model.children.count))",
+        SectionCard(title: String(localized: "Untergeordnete Vorgänge (\(model.children.count))"),
                     systemImage: "list.bullet.indent") {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(model.children) { child in
@@ -1191,7 +1192,7 @@ struct IssueLinksSection: View {
     let detail: IssueDetailDTO
 
     var body: some View {
-        SectionCard(title: "Verlinkte Vorgänge", systemImage: "link") {
+        SectionCard(title: String(localized: "Verlinkte Vorgänge"), systemImage: "link") {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(detail.fields.issuelinks ?? []) { link in
                     if let other = link.other {
@@ -1344,7 +1345,7 @@ struct IssueCommentsSection: View {
     @State private var editorController = MarkdownEditorController()
 
     var body: some View {
-        SectionCard(title: "Kommentare (\(model.comments.count))", systemImage: "text.bubble") {
+        SectionCard(title: String(localized: "Kommentare (\(model.comments.count))"), systemImage: "text.bubble") {
             VStack(alignment: .leading, spacing: 14) {
                 if model.comments.isEmpty {
                     Text("Noch keine Kommentare")
@@ -1379,7 +1380,7 @@ struct IssueCommentsSection: View {
                         .padding(.vertical, 8)
                         .allowsHitTesting(false)
                 } else if draft.isEmpty {
-                    Text("Kommentieren… (`code`, **fett**, *kursiv*, @Name, ONE-123, Bild/Datei hierher ziehen)")
+                    Text("Kommentieren… (`code`, **fett**, *kursiv*, @Name, ABC-123, Bild/Datei hierher ziehen)")
                         .font(.body)
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 9)
@@ -1437,7 +1438,7 @@ private struct CommentRow: View {
                        kind: .comment, size: 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(comment.author?.displayName ?? "jemand")
+                    Text(comment.author?.displayName ?? String(localized: "jemand", comment: "Fallback, wenn der Kommentar-Autor fehlt"))
                         .font(.caption.weight(.semibold))
                     if let created = JiraDate.parse(comment.created) {
                         RelativeTimeText(date: created)

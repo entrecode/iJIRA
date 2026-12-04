@@ -84,9 +84,9 @@ final class JiraNotification {
     var listSummary: String {
         switch kind {
         case .comment:
-            return bodyPreview.isEmpty ? "Neuer Kommentar" : bodyPreview
+            return bodyPreview.isEmpty ? String(localized: "Neuer Kommentar") : bodyPreview
         case .statusChange:
-            return "Status: \(bodyPreview)"
+            return String(localized: "Status: \(bodyPreview)")
         case .assignment:
             return bodyPreview
         case .fieldChange, .other:

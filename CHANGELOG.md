@@ -9,6 +9,52 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+### Neu
+
+- **Sechs Sprachen:** iJIRA gibt es jetzt auf Deutsch, Englisch, Spanisch,
+  Französisch, Japanisch und Portugiesisch (Brasilien). Die App folgt der
+  Sprache des Systems; passt keine davon, startet sie auf Englisch.
+- **Einrichtung im Hauptfenster:** Beim ersten Start, nach „Trennen“ und wenn
+  Jira die Anmeldung ablehnt, zeigt das Hauptfenster das Verbindungsformular
+  mit kurzer Anleitung zum API-Token.
+- **Hilfe-Menü:** „Problem melden …“ und „Funktion vorschlagen …“ öffnen ein
+  GitHub-Issue mit passender Vorlage; App- und macOS-Version sind schon
+  eingetragen. Dazu Links auf Versionshinweise und Projektseite.
+- **„Fertig ab“ in Review & Plan:** Pro Board lässt sich wählen, ab welcher
+  Spalte Issues als fertig zählen. Ohne Auswahl entscheidet Jiras
+  Status-Kategorie „Erledigt“.
+
+### Geändert
+
+- **Was in Review & Plan als fertig zählt:** Bisher waren es fest die beiden
+  letzten Board-Spalten, jetzt standardmäßig nur Spalten mit Status der
+  Kategorie „Erledigt“. Wer z. B. eine Test- oder Review-Spalte mitzählen will,
+  stellt das einmal über „Fertig ab“ ein.
+- **Zeitzone und Datumsformat:** Uhrzeiten, Kalendertage (auch Harvest) und
+  Sprintzeiträume richten sich nach Zeitzone und Region des Macs statt fest
+  nach Deutschland.
+- **Site-URL:** Es genügt der Name vor `.atlassian.net`; ein eingefügter
+  Board- oder Issue-Link wird auf die Adresse der Site gekürzt.
+- **Abgelehnte Anmeldung:** Die Meldung weist darauf hin, dass API-Tokens nach
+  spätestens einem Jahr ablaufen und gesperrt sein können.
+- **Ticket-Karten:** Beim Senden wird aus einem nackten `ABC-123` nur noch dann
+  eine Ticket-Karte, wenn es das Projekt gibt; „UTF-8“ oder „SHA-256“ bleiben
+  Text.
+- **Fehlende Berechtigung:** Ein Issue, das es nicht gibt oder das man nicht
+  sehen darf, meldet das jetzt so, statt nach der Site-URL zu fragen.
+
+### Behoben
+
+- **Boards ohne Sprints:** Team-managed Boards ohne aktivierte Sprints laden
+  wie Kanban-Boards, statt bei „Lade Board …“ hängen zu bleiben. Scheitert ein
+  Board, zeigt es den Fehler mit „Erneut versuchen“.
+- **Panels:** Info-, Warn-, Fehler- und Erfolgs-Panels haben jetzt ihre
+  eigene Farbe (bisher waren alle blau) und behalten beim Bearbeiten der
+  Beschreibung ihren Typ.
+- **„Stand in 0 s“:** Frisch geladene Daten zeigen „gerade eben“.
+- **Projektliste:** Der Neues-Issue-Dialog lädt alle Projekte, nicht nur die
+  ersten 200.
+
 ## [1.5.0] – 2026-12-04
 
 ### Neu
@@ -26,7 +72,7 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 ### Geändert
 
 - **Mentions und Anhänge im Editor:** Beim Schreiben erscheinen @-Erwähnungen
-  und hineingezogene Dateien wie im fertigen Kommentar, als „@Name“ bzw. mit
+  und hineingezogene Dateien wie im fertigen Kommentar, als `@Name` bzw. mit
   Büroklammer und Dateiname statt als Markdown-Syntax. Sie verhalten sich wie
   ein Zeichen: Der Cursor springt über sie hinweg, ⌫ entfernt sie ganz.
 - **Mitwachsendes Eingabefeld:** Das Kommentarfeld (Issue-Ansicht und

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>iJIRA</string>
 	<key>CFBundleExecutable</key>
@@ -17,6 +17,11 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>de</string>
+		<string>en</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>ja</string>
+		<string>pt-BR</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>iJIRA</string>

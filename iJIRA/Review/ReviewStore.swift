@@ -12,9 +12,10 @@ import Observation
 ///    Großeltern werden daher gezielt nachgeladen (`Hierarchy`).
 /// 2. **Zeit kommt aus Harvest, wenn Harvest konfiguriert ist** — dort wird
 ///    dann tatsächlich erfasst und die Jira-Worklogs sind nichtssagend. Ohne
-///    Harvest sind die Jira-Worklogs die Quelle (bei uns aus Tempo
-///    gespiegelt) — in beiden Fällen begrenzt auf den Sprintzeitraum, nie
-///    `timespent`: das wäre die Gesamtzeit über alle Sprints.
+///    Harvest sind die Jira-Worklogs die Quelle (direkt in Jira gebucht oder
+///    von Tools wie Tempo gespiegelt) — in beiden Fällen begrenzt auf den
+///    Sprintzeitraum, nie `timespent`: das wäre die Gesamtzeit über alle
+///    Sprints.
 ///
 /// Kein Hintergrund-Loop: Die Ansicht lädt beim Öffnen (bzw. per ⌘R) — sie ist
 /// deutlich teurer als das Board und wird punktuell im Sprint Review gebraucht.
@@ -84,9 +85,9 @@ final class ReviewStore {
         var label: String {
             switch self {
             case .harvest: return "Harvest"
-            case .jiraWorklogs: return "Jira-Worklogs"
-            case .jiraTotals: return "Jira, Gesamtzeit"
-            case .none: return "keine Zeitquelle"
+            case .jiraWorklogs: return String(localized: "Jira-Worklogs")
+            case .jiraTotals: return String(localized: "Jira, Gesamtzeit")
+            case .none: return String(localized: "keine Zeitquelle")
             }
         }
     }
@@ -99,8 +100,11 @@ final class ReviewStore {
         var timeSource: TimeSource
         /// Kanban-Board: kennt keine Sprints, die Sprint-Blöcke bleiben leer.
         var supportsSprints: Bool
-        /// Namen der beiden hintersten Board-Spalten („fertig").
+        /// Namen der Board-Spalten, deren Issues als „fertig" zählen.
         var doneColumnNames: [String]
+        /// Alle Spalten des Boards — für die Auswahl „Fertig ab“. Optional,
+        /// damit ältere Snapshot-Caches weiter decodieren.
+        var columnNames: [String]?
         var currentThemes: [Theme]
         var nextSprintName: String?
         var nextThemes: [Theme]
@@ -115,6 +119,9 @@ final class ReviewStore {
     private(set) var snapshots: [Int: Snapshot] = [:]
     private(set) var isLoading = false
     private(set) var lastError: String?
+
+    /// Status-ID → Kategorie ("done" …) der Site; einmal pro Sitzung geladen.
+    @ObservationIgnored private var statusCategories: [String: String] = [:]
 
     /// Board-Auswahl wird mit dem Board-Tab geteilt.
     var selectedSnapshot: Snapshot? {
@@ -169,20 +176,37 @@ final class ReviewStore {
         let started = Date()
 
         do {
-            // Spalten des Boards → „fertig" sind die beiden hintersten.
+            // Spalten des Boards → „fertig" ab der gewählten bzw. ermittelten
+            // Spalte (siehe `doneFromIndex`).
             let columns = try await client.boardConfiguration(boardId: boardId).columnConfig.columns
-            let doneColumns = Array(columns.suffix(2))
+            if statusCategories.isEmpty {
+                statusCategories = (try? await client.statusCategories()) ?? [:]
+            }
+            let doneFrom = Self.doneFromIndex(columns: columns,
+                                              chosen: doneFromColumn(boardId: boardId),
+                                              categories: statusCategories)
+            let doneColumns = Array(columns[doneFrom...])
             let doneStatusIds = Set(doneColumns.flatMap { $0.statuses.map(\.id) })
 
             // Sprints: Kanban-Boards haben keine — und Jira antwortet dort auf
             // /board/{id}/sprint mit HTTP 400 statt einer leeren Liste. Deshalb
             // gar nicht fragen; bei Scrum-Boards Fehler tolerieren, damit die
             // Planungs-Blöcke auch dann stehen, wenn die Sprint-Abfrage kippt.
-            let supportsSprints = boardStore.boards.first { $0.id == boardId }?.type != "kanban"
+            var supportsSprints = boardStore.supportsSprints(boardId: boardId)
             var active: [SprintDTO] = []
             var next: SprintDTO?
             if supportsSprints {
-                active = (try? await client.activeSprints(boardId: boardId)) ?? []
+                do {
+                    active = try await client.activeSprints(boardId: boardId)
+                } catch where BoardStore.isNoSprintsError(error) {
+                    // Team-managed Board ohne Sprints — wie Kanban.
+                    supportsSprints = false
+                    boardStore.markSprintless(boardId: boardId)
+                } catch {
+                    active = []
+                }
+            }
+            if supportsSprints {
                 next = try? await client.futureSprints(boardId: boardId).first
                 if active.isEmpty {
                     Log.app.info("Review \(boardId): kein aktiver Sprint gefunden")
@@ -241,6 +265,7 @@ final class ReviewStore {
                 timeSource: timeSource,
                 supportsSprints: supportsSprints,
                 doneColumnNames: doneColumns.map(\.name),
+                columnNames: columns.map(\.name),
                 currentThemes: Self.themes(from: current, hierarchy: hierarchy,
                                            doneStatusIds: doneStatusIds, seconds: seconds,
                                            sortByTime: true),
@@ -271,21 +296,58 @@ final class ReviewStore {
         }
     }
 
+    // MARK: - „Fertig“
+
+    private static func doneFromKey(boardId: Int) -> String { "reviewDoneFromColumn.\(boardId)" }
+
+    /// Von Hand gewählte Spalte, ab der Issues als fertig zählen (pro Board).
+    func doneFromColumn(boardId: Int) -> String? {
+        UserDefaults.standard.string(forKey: Self.doneFromKey(boardId: boardId))
+    }
+
+    /// `nil` = zurück zur Automatik (Status-Kategorie „Erledigt“). Lädt neu,
+    /// weil die Fertig-Trennung beim Laden in die Themen eingerechnet wird.
+    func setDoneFrom(column: String?, boardId: Int) {
+        UserDefaults.standard.set(column, forKey: Self.doneFromKey(boardId: boardId))
+        kickRefresh()
+    }
+
+    /// Ab welcher Board-Spalte gilt ein Issue als fertig? Die von Hand
+    /// gewählte, sonst die Spalten ganz rechts, deren Status alle zur
+    /// Kategorie „Erledigt“ gehören — mindestens aber die letzte Spalte.
+    /// (Bis 1.5 waren es fest die beiden letzten; Teams mit Test- oder
+    /// Review-Spalte vor „Done“ wählen das jetzt einmal pro Board.)
+    static func doneFromIndex(columns: [BoardConfigurationDTO.Column], chosen: String?,
+                              categories: [String: String]) -> Int {
+        if let chosen, let index = columns.firstIndex(where: { $0.name == chosen }) {
+            return index
+        }
+        guard !columns.isEmpty else { return 0 }
+        var index = columns.count - 1
+        while index > 0 {
+            let previous = columns[index - 1]
+            let allDone = !previous.statuses.isEmpty
+                && previous.statuses.allSatisfy { categories[$0.id] == "done" }
+            guard allDone else { break }
+            index -= 1
+        }
+        return index
+    }
+
     // MARK: - Sprintzeitraum
 
-    /// Fenster über alle laufenden Sprints — auf **ganze Tage in Europe/Berlin**
-    /// gedehnt. Grund: Jira-Sprints starten und enden mitten am Tag (Sprint 54
-    /// begann am 22.07. um 16:58), Tempo bucht Zeiten aber teilweise
+    /// Fenster über alle laufenden Sprints — auf **ganze Kalendertage**
+    /// (Zeitzone siehe `AppTime`) gedehnt. Grund: Jira-Sprints starten und
+    /// enden mitten am Tag, Zeiterfassungs-Tools buchen aber teilweise
     /// tagesgenau um 00:00. Ohne das Dehnen fiele die Arbeit vom Starttag des
     /// Sprints heraus. `nil`, wenn Jira keine Sprintdaten liefert — dann zählt
     /// die Gesamtzeit am Issue (siehe `timesAreTotals`).
     private static func window(for sprints: [SprintDTO]) -> DateInterval? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
+        let calendar = AppTime.calendar
         let starts = sprints.compactMap(\.start).map { calendar.startOfDay(for: $0) }
         // Eine Sekunde vor dem Ende normalisieren: Sprints enden gern exakt auf
-        // 00:00 Berlin (Sprint 54: 28.07. 22:00 UTC) — sonst zöge das Fenster
-        // den kompletten Folgetag mit hinein.
+        // Mitternacht — sonst zöge das Fenster den kompletten Folgetag mit
+        // hinein.
         let ends = sprints.compactMap(\.end).compactMap {
             calendar.date(byAdding: .day, value: 1,
                           to: calendar.startOfDay(for: $0.addingTimeInterval(-1)))
@@ -470,12 +532,8 @@ final class ReviewStore {
         // Harvest datiert tagesgenau (`spent_date`), das Fenster ist ebenfalls
         // auf ganze Tage normalisiert — ISO-Datumsstrings lassen sich direkt
         // vergleichen, das erspart erneutes Zeitzonen-Rechnen.
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let fromDay = formatter.string(from: window.start)
-        let toDay = formatter.string(from: window.end)
+        let fromDay = AppTime.isoDay(window.start)
+        let toDay = AppTime.isoDay(window.end)
 
         var result: [String: Int] = [:]
         for entry in entries {
@@ -553,7 +611,7 @@ final class ReviewStore {
             let id = epicKey ?? "__ohne__"
             if themes[id] == nil {
                 themes[id] = Theme(epicKey: epicKey,
-                                   name: epicKey.flatMap { hierarchy.node($0)?.summary } ?? "Ohne Thema",
+                                   name: epicKey.flatMap { hierarchy.node($0)?.summary } ?? String(localized: "Ohne Thema"),
                                    seconds: 0,
                                    rows: [])
                 themeOrder.append(id)

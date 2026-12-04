@@ -176,6 +176,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         MainWindowController.shared.refreshCurrentTab()
     }
 
+    // MARK: Hilfe-Menü
+
+    @objc func reportProblem(_ sender: Any?) {
+        NSWorkspace.shared.open(ProjectLinks.newIssue(.bugReport))
+    }
+
+    @objc func suggestFeature(_ sender: Any?) {
+        NSWorkspace.shared.open(ProjectLinks.newIssue(.featureRequest))
+    }
+
+    @objc func openReleaseNotes(_ sender: Any?) {
+        NSWorkspace.shared.open(ProjectLinks.releases)
+    }
+
+    @objc func openProjectPage(_ sender: Any?) {
+        NSWorkspace.shared.open(ProjectLinks.repository)
+    }
+
     /// ⌘⇧C: Web-Link des vordersten Issues in die Zwischenablage.
     @objc func copyIssueLink(_ sender: Any?) {
         guard let key = frontmostIssueKey() else { return }

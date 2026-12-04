@@ -572,7 +572,8 @@ private struct InlineParser {
                 continue
             }
 
-            // Nackte Jira-Keys (ONE-9191) → Ticket-Karte, wenn die Site bekannt ist.
+            // Nackte Jira-Keys (ONE-9191) → Ticket-Karte, wenn die Site bekannt
+            // ist und es das Projekt gibt (sonst würde „UTF-8" zur Karte).
             if let site, ch.isUppercase, atWordBoundary(i) {
                 let tail = rest(i)
                 if let match = jiraKeyRegex.firstMatch(in: tail, range: NSRange(tail.startIndex..., in: tail)),
@@ -580,7 +581,7 @@ private struct InlineParser {
                     let key = String(tail[keyRange])
                     let after = i + key.count
                     let boundaryAfter = after >= end || !(chars[after].isLetter || chars[after].isNumber)
-                    if boundaryAfter {
+                    if boundaryAfter, KnownProjects.mayBeIssueKey(key) {
                         flush()
                         let url = site.absoluteString + "/browse/" + key
                         nodes.append(["type": "inlineCard", "attrs": ["url": url] as [String: Any]])

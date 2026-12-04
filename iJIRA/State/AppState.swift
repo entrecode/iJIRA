@@ -22,6 +22,18 @@ final class AppState {
     /// dann sinnlos (und würden Jira mit falschen Credentials hämmern).
     private var lastConnectWasAuthFailure = false
 
+    /// Es gab schon einmal eine erfolgreiche Anmeldung (E-Mail gespeichert)
+    /// und sie wurde nicht per „Trennen" aufgehoben.
+    private(set) var hasSavedAccount: Bool
+
+    /// Das Hauptfenster zeigt statt Board/Review die Einrichtung: beim ersten
+    /// Start, nach „Trennen" und wenn Jira die gespeicherten Zugangsdaten
+    /// ablehnt (z. B. abgelaufenes Token). Während ein Restore noch läuft
+    /// (Netz/Keychain beim Autostart), bleibt die normale Ansicht.
+    var needsSetup: Bool {
+        !isConnected && (!hasSavedAccount || lastConnectWasAuthFailure)
+    }
+
     /// Snapshot des zuletzt erfolgreich verbundenen Clients. Der Sync nutzt
     /// diesen statt der live an die Settings-UI gebundenen Felder — sonst
     /// würde Tippen im Token-Feld sofort die laufenden Requests kaputt machen.
@@ -39,14 +51,15 @@ final class AppState {
     private let keychain = KeychainStore(service: AppState.keychainService)
 
     private static let keychainService = "de.entrecode.iJIRA"
-    private static let defaultSite = "https://dein-team.atlassian.net"
     private static let siteKey = "siteURL"
     private static let emailKey = "email"
+    private static let signedOutKey = "signedOut"
 
     init() {
-        siteURLString = defaults.string(forKey: Self.siteKey) ?? Self.defaultSite
+        siteURLString = defaults.string(forKey: Self.siteKey) ?? ""
         let storedEmail = defaults.string(forKey: Self.emailKey) ?? ""
         email = storedEmail
+        hasSavedAccount = !storedEmail.isEmpty && !defaults.bool(forKey: Self.signedOutKey)
         apiToken = storedEmail.isEmpty ? "" : (keychain.get(account: storedEmail) ?? "")
     }
 
@@ -94,15 +107,18 @@ final class AppState {
     func connect() async {
         guard !isConnecting else { return }
         guard let base = normalizedBaseURL() else {
-            setConnection(.failed("Bitte eine gültige Site-URL angeben."))
+            setConnection(.failed(String(localized: "Bitte eine gültige Site-URL angeben, z. B. https://firma.atlassian.net.")))
             return
         }
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let token = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedEmail.isEmpty, !token.isEmpty else {
-            setConnection(.failed("E-Mail und API-Token sind erforderlich."))
+            setConnection(.failed(String(localized: "E-Mail und API-Token sind erforderlich.")))
             return
         }
+        // Normalisierte Adresse zurück ins Feld, damit sichtbar ist, womit
+        // verbunden wird (z. B. aus einem eingefügten Board-Link).
+        siteURLString = base.absoluteString
 
         setConnection(.connecting)
         let client = JiraClient(baseURL: base, email: trimmedEmail, apiToken: token)
@@ -122,7 +138,13 @@ final class AppState {
             } else {
                 lastConnectWasAuthFailure = false
             }
-            let message = (error as? JiraError)?.userMessage ?? error.localizedDescription
+            // Beim Verbinden heißt 404: unter der Adresse antwortet keine
+            // Jira-Cloud-Site (sonst meint 404 fehlende Berechtigung).
+            let message = if case JiraError.notFound = error {
+                String(localized: "Unter dieser Adresse antwortet keine Jira-Cloud-Site – stimmt die Site-URL?")
+            } else {
+                (error as? JiraError)?.userMessage ?? error.localizedDescription
+            }
             Log.app.error("Verbindung fehlgeschlagen: \(message, privacy: .public)")
             setConnection(.failed(message))
         }
@@ -133,6 +155,9 @@ final class AppState {
         try? keychain.delete(account: email)
         accountId = nil
         activeClient = nil
+        apiToken = ""
+        hasSavedAccount = false
+        defaults.set(true, forKey: Self.signedOutKey)
         setConnection(.disconnected)
     }
 
@@ -165,18 +190,36 @@ final class AppState {
     private func persist(token: String, email: String) {
         defaults.set(siteURLString.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Self.siteKey)
         defaults.set(email, forKey: Self.emailKey)
+        defaults.removeObject(forKey: Self.signedOutKey)
+        hasSavedAccount = true
         try? keychain.set(token, account: email)
     }
 
     private func normalizedBaseURL() -> URL? {
-        var raw = siteURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+        Self.normalizedSiteURL(siteURLString)
+    }
+
+    /// Macht aus dem, was Leute ins Feld tippen oder einfügen, die Basis-URL
+    /// der Site: „firma“ → `https://firma.atlassian.net`, ein kopierter
+    /// Board- oder Issue-Link → nur Schema und Host (Jira Cloud liegt immer
+    /// im Wurzelverzeichnis der Site).
+    static func normalizedSiteURL(_ input: String) -> URL? {
+        var raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
-        if !raw.lowercased().hasPrefix("http") {
+        if !raw.lowercased().hasPrefix("http://"), !raw.lowercased().hasPrefix("https://") {
             raw = "https://" + raw
         }
-        while raw.hasSuffix("/") {
-            raw.removeLast()
-        }
-        return URL(string: raw)
+        guard var components = URLComponents(string: raw),
+              var host = components.host?.lowercased(), !host.isEmpty else { return nil }
+        if !host.contains(".") { host += ".atlassian.net" }
+        // Jira Cloud spricht nur HTTPS (und ATS ließe HTTP ohnehin nicht zu).
+        components.scheme = "https"
+        components.host = host
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        components.user = nil
+        components.password = nil
+        return components.url
     }
 }

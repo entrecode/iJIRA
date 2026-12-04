@@ -38,7 +38,7 @@ final class MainWindowModel {
     /// Newsfeed hinter der Glocke oben rechts (nil, bis die Sync-Engine steht).
     var feed: FeedContext?
 
-    private let appState: AppState
+    let appState: AppState
     private let directory: UserDirectory
     /// Reine Caches, bewusst nicht beobachtet: `issueModel(for:)` wird aus
     /// dem View-Body aufgerufen und schreibt hier — beobachtet würde jeder
@@ -142,9 +142,9 @@ final class MainWindowModel {
     /// Anzeigename eines Ziels — für Tooltip und Verlaufsmenü.
     func title(for destination: Destination) -> String {
         switch destination {
-        case .board: return "Board"
-        case .review: return "Review & Plan"
-        case .issue(nil): return "Issue"
+        case .board: return String(localized: "Board")
+        case .review: return String(localized: "Review & Plan")
+        case .issue(nil): return String(localized: "Issue", comment: "Tab-Titel: Issue-Tab des Hauptfensters")
         case .issue(let key?):
             if let summary = issueModels[key]?.detail?.fields.summary {
                 return "\(key) · \(summary)"

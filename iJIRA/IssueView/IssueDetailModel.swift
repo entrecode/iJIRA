@@ -102,7 +102,7 @@ final class IssueDetailModel {
         return detail?.richTextFields[id]
     }
 
-    private static let archivedMessage = "Das Issue ist archiviert – erst aus dem Archiv holen."
+    private static let archivedMessage = String(localized: "Das Issue ist archiviert – erst aus dem Archiv holen.")
 
     /// Deeplink auf genau diesen Kommentar — Jira springt beim Öffnen dorthin
     /// (`…/browse/KEY?focusedCommentId=…`).
@@ -114,7 +114,7 @@ final class IssueDetailModel {
 
     func load() async {
         guard let client else {
-            loadError = "Nicht mit Jira verbunden."
+            loadError = String(localized: "Nicht mit Jira verbunden.")
             return
         }
         isLoading = true
@@ -362,7 +362,7 @@ final class IssueDetailModel {
     /// nicht mit, daher aktualisieren wir Name/ID hier direkt.
     func setTeam(_ team: CreateIssueService.TeamOption?) async -> Bool {
         guard let teamFieldId = CreateIssueService.shared.teamFieldId else {
-            actionError = "Team-Feld nicht gefunden."
+            actionError = String(localized: "Team-Feld nicht gefunden.")
             return false
         }
         let ok = await performEdit { client in
@@ -380,7 +380,7 @@ final class IssueDetailModel {
     /// editIssue — zuverlässiger fürs greenhopper-Feld.
     func setSprint(_ sprint: SprintDTO?) async -> Bool {
         guard let client else {
-            actionError = "Nicht mit Jira verbunden."
+            actionError = String(localized: "Nicht mit Jira verbunden.")
             return false
         }
         guard !isArchived else {
@@ -443,7 +443,7 @@ final class IssueDetailModel {
     /// Gemeinsames Muster aller Edits: ausführen, bei Erfolg still neu laden.
     private func performEdit(_ operation: (JiraClient) async throws -> Void) async -> Bool {
         guard let client else {
-            actionError = "Nicht mit Jira verbunden."
+            actionError = String(localized: "Nicht mit Jira verbunden.")
             return false
         }
         guard !isArchived else {
@@ -465,7 +465,7 @@ final class IssueDetailModel {
 
     func addComment(markdown: String) async -> Bool {
         guard let client else {
-            actionError = "Nicht mit Jira verbunden."
+            actionError = String(localized: "Nicht mit Jira verbunden.")
             return false
         }
         guard !isArchived else {
@@ -516,19 +516,14 @@ final class IssueDetailModel {
               let harvestClient = harvest.client(),
               let projectId = harvest.projectId, let taskId = harvest.taskId,
               let detail else {
-            actionError = "Harvest ist nicht vollständig konfiguriert."
+            actionError = String(localized: "Harvest ist nicht vollständig konfiguriert.")
             return false
         }
         isLoggingTime = true
         defer { isLoggingTime = false }
         actionError = nil
 
-        // Der Arbeitstag zählt in Europe/Berlin — egal, wo der Mac steht.
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let spentDate = formatter.string(from: Date())
+        let spentDate = AppTime.isoDay(Date())
 
         let projectKey = issueKey.components(separatedBy: "-").first ?? issueKey
         let notes = "\(issueKey): \(String(detail.fields.summary.prefix(200)))"
@@ -631,7 +626,7 @@ final class IssueDetailModel {
                 try fm.copyItem(at: file, to: target)
                 NSWorkspace.shared.activateFileViewerSelecting([target])
             } catch {
-                self?.actionError = "Anhang \(attachment.filename) konnte nicht gesichert werden."
+                self?.actionError = String(localized: "Anhang \(attachment.filename) konnte nicht gesichert werden.")
             }
         }
     }
@@ -659,7 +654,7 @@ final class IssueDetailModel {
                 action(file)
             } catch {
                 Log.app.error("Anhang \(attachment.id, privacy: .public) nicht geladen: \(error, privacy: .public)")
-                actionError = "Anhang \(attachment.filename) konnte nicht geladen werden."
+                actionError = String(localized: "Anhang \(attachment.filename) konnte nicht geladen werden.")
             }
         }
     }
@@ -702,14 +697,14 @@ final class IssueDetailModel {
 
         let files = CommentMediaUpload.readFiles(urls)
         guard !files.isEmpty else {
-            actionError = "Keine lesbaren Dateien im Drop."
+            actionError = String(localized: "Keine lesbaren Dateien im Drop.")
             return
         }
         do {
             _ = try await client.uploadAttachments(issueKey: issueKey, files: files)
             await refresh()
         } catch {
-            actionError = (error as? JiraError)?.userMessage ?? "Upload fehlgeschlagen."
+            actionError = (error as? JiraError)?.userMessage ?? String(localized: "Upload fehlgeschlagen.")
         }
     }
 
@@ -729,7 +724,7 @@ final class IssueDetailModel {
             let tokens = try await CommentMediaUpload.uploadTokens(
                 client: client, issueKey: issueKey, urls: urls)
             guard !tokens.isEmpty else {
-                actionError = "Keine lesbaren Dateien im Drop."
+                actionError = String(localized: "Keine lesbaren Dateien im Drop.")
                 return []
             }
             // Anhang-Liste aktualisieren — darüber löst das eigene Rendering
@@ -737,7 +732,7 @@ final class IssueDetailModel {
             await refresh()
             return tokens
         } catch {
-            actionError = (error as? JiraError)?.userMessage ?? "Upload fehlgeschlagen."
+            actionError = (error as? JiraError)?.userMessage ?? String(localized: "Upload fehlgeschlagen.")
             return []
         }
     }

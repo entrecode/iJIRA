@@ -5,10 +5,13 @@ options:
     macOS: "14.0"
   createIntermediateGroups: true
   groupSortPosition: top
-  # Die App ist deutschsprachig. macOS wählt die Sprache pro App aus den
-  # Sprachen, die die App selbst anbietet — eingebettete Frameworks folgen
-  # dieser Wahl. Mit „en" zeigte Sparkle seinen Update-Dialog daher auf
-  # Englisch, obwohl es eine deutsche Übersetzung mitbringt.
+  # Quellsprache der Texte im Code und im String Catalog
+  # (iJIRA/Resources/Localizable.xcstrings) ist Deutsch; Englisch, Spanisch,
+  # Französisch, Japanisch und Portugiesisch (Brasilien) sind Übersetzungen.
+  # Für Leute ohne passende Sprache fällt die App auf Englisch zurück — siehe
+  # CFBundleDevelopmentRegion unten. Deshalb braucht auch Deutsch explizite
+  # Einträge im Katalog (scripts/sync-strings.sh), sonst landen fehlende
+  # deutsche Texte im englischen Fallback.
   developmentLanguage: de
 
 packages:
@@ -31,6 +34,10 @@ settings:
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: Developer ID Application
     ENABLE_HARDENED_RUNTIME: YES
+    # String Catalog: Der Compiler sammelt alle lokalisierbaren Texte
+    # (SwiftUI-Literale, String(localized:)) beim Build ein.
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 
 targets:
   iJIRA:
@@ -48,9 +55,18 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHumanReadableCopyright: ""
-        # Siehe developmentLanguage: Deutsch als (einzige) App-Sprache.
+        # macOS wählt die Sprache pro App aus den Sprachen, die die App selbst
+        # anbietet — eingebettete Frameworks (Sparkle) folgen dieser Wahl.
+        # Passt keine davon zu den Systemsprachen, gilt die Development Region:
+        # Englisch, nicht die Quellsprache Deutsch.
+        CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - de
+          - en
+          - es
+          - fr
+          - ja
+          - pt-BR
         # App-Icon (Dock/Cmd-Tab/Finder) — erzeugt via scripts/generate-icon.swift
         CFBundleIconFile: AppIcon
         # Deep-Link: ijira://issue/ONE-1234 öffnet das Issue-Fenster
@@ -68,9 +84,8 @@ targets:
         # akzeptiert keine installierte App je wieder ein Update).
         SUFeedURL: https://raw.githubusercontent.com/entrecode/iJIRA/main/appcast.xml
         SUPublicEDKey: "937PkJCk5GCARK/FCzsDL8Qeemvojw4t8L644n9sIpA="
-        # Ohne diesen Schlüssel fragt Sparkle beim ersten Start nach; für ein
-        # internes Tool ist „an" die sinnvollere Vorgabe (abschaltbar in den
-        # Einstellungen).
+        # Ohne diesen Schlüssel fragt Sparkle beim ersten Start nach; „an" ist
+        # die sinnvollere Vorgabe (abschaltbar in den Einstellungen).
         SUEnableAutomaticChecks: true
     settings:
       base:

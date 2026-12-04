@@ -137,8 +137,12 @@ struct ADFAttrs: Codable, Sendable {
     /// Media: Dateiname (alt-Text) — einziger Weg, ADF-Media-Knoten den
     /// REST-Attachments zuzuordnen (die Media-UUID taucht dort nicht auf).
     let alt: String?
-    /// Media-Typ ("file") bzw. Panel-Typ ("info", "warning", …).
+    /// Media-Typ ("file", "link").
     let type: String?
+    /// Panel-Typ ("info", "note", "success", "warning", "error", "custom").
+    /// Auch für den Roundtrip nötig: ohne ihn speichert ein re-encodetes
+    /// Panel als Standard-Info-Panel.
+    let panelType: String?
     /// codeBlock-Sprache.
     let language: String?
     // Media-Roundtrip: ohne diese Attribute würde ein re-encodeter

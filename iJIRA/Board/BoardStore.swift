@@ -29,6 +29,13 @@ final class BoardStore {
     private(set) var backlog: [BoardIssueDTO] = []
     private(set) var lastError: String?
     private(set) var isRefreshing = false
+    /// Letzter Fehler je Board. Ohne Snapshot zeigt das Board diesen statt
+    /// eines endlosen „Lade Board …“ — `lastError` überschreibt der Prefetch
+    /// der übrigen Boards sofort wieder.
+    private(set) var boardErrors: [Int: String] = [:]
+    /// Boards, deren Sprint-Abfrage Jira mit 400 ablehnt: team-managed Boards
+    /// (Typ "simple") ohne aktivierte Sprints. Sie laufen wie Kanban.
+    private(set) var sprintlessBoardIds: Set<Int> = []
 
     var selectedBoardId: Int? {
         didSet {
@@ -44,6 +51,25 @@ final class BoardStore {
 
     var selectedBoard: BoardDTO? {
         boards.first { $0.id == selectedBoardId }
+    }
+
+    /// Kennt das Board Sprints? Kanban nie; team-managed Boards nur, wenn
+    /// Sprints dort aktiviert sind (sonst lehnt Jira `/sprint` mit 400 ab).
+    func supportsSprints(boardId: Int) -> Bool {
+        boards.first { $0.id == boardId }?.type != "kanban" && !sprintlessBoardIds.contains(boardId)
+    }
+
+    /// Von „Review & Plan“ gemeldet, wenn dort die Sprint-Abfrage scheitert.
+    func markSprintless(boardId: Int) {
+        sprintlessBoardIds.insert(boardId)
+    }
+
+    /// HTTP 400 auf `/board/{id}/sprint` heißt „dieses Board hat keine Sprints“.
+    nonisolated static func isNoSprintsError(_ error: Error) -> Bool {
+        switch error as? JiraError {
+        case .api?, .http(status: 400)?: return true
+        default: return false
+        }
     }
 
     /// Anzeigenamen fürs Dropdown: nur der Boardname; bei Duplikaten wird
@@ -161,15 +187,23 @@ final class BoardStore {
             var issues: [BoardIssueDTO] = []
             var sprintName: String?
             var sprintIds: [Int] = []
-            if board?.type == "kanban" {
-                issues = try await client.myBoardIssues(boardId: boardId)
-            } else {
-                let sprints = try await client.activeSprints(boardId: boardId)
+            var sprints: [SprintDTO]?
+            if supportsSprints(boardId: boardId) {
+                do {
+                    sprints = try await client.activeSprints(boardId: boardId)
+                } catch where Self.isNoSprintsError(error) {
+                    sprintlessBoardIds.insert(boardId)
+                    Log.app.info("Board \(boardId): keine Sprints (Typ \(board?.type ?? "?", privacy: .public)), lade wie Kanban")
+                }
+            }
+            if let sprints {
                 sprintIds = sprints.map(\.id)
                 sprintName = sprints.isEmpty ? nil : sprints.map(\.name).joined(separator: " + ")
                 for sprint in sprints {
                     issues += try await client.mySprintIssues(sprintId: sprint.id)
                 }
+            } else {
+                issues = try await client.myBoardIssues(boardId: boardId)
             }
 
             var columns = config.columnConfig.columns.map {
@@ -186,7 +220,9 @@ final class BoardStore {
                 }
             }
             if !unmatched.isEmpty {
-                columns.append(ColumnSnapshot(name: "Sonstige", statusIds: [], issues: unmatched))
+                let otherColumn = String(localized: "Sonstige",
+                                         comment: "Board-Spalte für Issues ohne passende Status-Spalte")
+                columns.append(ColumnSnapshot(name: otherColumn, statusIds: [], issues: unmatched))
             }
 
             let snapshot = BoardSnapshot(boardId: boardId, columns: columns,
@@ -195,11 +231,13 @@ final class BoardStore {
             snapshots[boardId] = snapshot
             persist(snapshot, to: "board-\(boardId).json")
             lastError = nil
+            boardErrors[boardId] = nil
             let duration = Date().timeIntervalSince(started)
             Log.app.info("Board \(boardId) aktualisiert: \(issues.count) Issues, \(columns.count) Spalten, \(duration, format: .fixed(precision: 1))s")
         } catch is CancellationError {
         } catch {
             lastError = (error as? JiraError)?.userMessage ?? error.localizedDescription
+            boardErrors[boardId] = lastError
             Log.app.error("Board \(boardId) fehlgeschlagen: \(self.lastError ?? "?", privacy: .public)")
         }
     }
@@ -256,7 +294,7 @@ final class BoardStore {
         } catch {
             snapshots[boardId] = original
             if case JiraError.http(0) = error {
-                lastError = "Kein Workflow-Übergang nach ‚\(columnName)' möglich."
+                lastError = String(localized: "Kein Workflow-Übergang nach ‚\(columnName)' möglich.")
             } else {
                 lastError = (error as? JiraError)?.userMessage ?? error.localizedDescription
             }

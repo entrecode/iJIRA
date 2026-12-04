@@ -122,11 +122,12 @@ enum HarvestError: Error {
 
     var userMessage: String {
         switch self {
-        case .invalidResponse: return "Unerwartete Antwort von Harvest."
-        case .decoding: return "Harvest-Antwort konnte nicht gelesen werden."
-        case .unauthorized: return "Harvest: Token oder Account-ID ungültig."
+        case .invalidResponse: return String(localized: "Unerwartete Antwort von Harvest.")
+        case .decoding: return String(localized: "Harvest-Antwort konnte nicht gelesen werden.")
+        case .unauthorized: return String(localized: "Harvest: Token oder Account-ID ungültig.")
         case .http(let status, let message):
-            return "Harvest: \(message ?? "Fehler") (HTTP \(status))"
+            if let message { return String(localized: "Harvest: \(message) (HTTP \(status))") }
+            return String(localized: "Harvest: Fehler (HTTP \(status))")
         }
     }
 }

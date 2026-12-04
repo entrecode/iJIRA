@@ -14,7 +14,7 @@ struct BackSegmentButton: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSSegmentedControl {
-        let image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Zurück")
+        let image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: String(localized: "Zurück"))
             ?? NSImage()
         let control = NSSegmentedControl(images: [image],
                                          trackingMode: .momentary,

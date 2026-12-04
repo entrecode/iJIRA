@@ -77,12 +77,12 @@ final class HarvestState {
 
     var projectName: String? {
         assignments.first { $0.project.id == projectId }?.project.name
-            ?? (projectId != nil ? "Projekt \(projectId!)" : nil)
+            ?? (projectId != nil ? String(localized: "Projekt \(projectId!)") : nil)
     }
 
     var taskName: String? {
         availableTasks.first { $0.task.id == taskId }?.task.name
-            ?? (taskId != nil ? "Task \(taskId!)" : nil)
+            ?? (taskId != nil ? String(localized: "Task \(taskId!)") : nil)
     }
 
     // MARK: - Aktionen
@@ -91,7 +91,7 @@ final class HarvestState {
     /// Token/IDs persistieren.
     func verify() async {
         guard let client = client() else {
-            verifyError = "Token und Account-ID eingeben."
+            verifyError = String(localized: "Token und Account-ID eingeben.")
             return
         }
         isVerifying = true
@@ -132,11 +132,7 @@ final class HarvestState {
            Date().timeIntervalSince(fetchedAt) < 300 {
             return cachedEntries
         }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let from = formatter.string(from: Date().addingTimeInterval(-365 * 24 * 3600))
+        let from = AppTime.isoDay(Date().addingTimeInterval(-365 * 24 * 3600))
         do {
             cachedEntries = try await client.projectTimeEntries(projectId: projectId,
                                                                 userId: userId,

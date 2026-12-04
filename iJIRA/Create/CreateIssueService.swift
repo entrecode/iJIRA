@@ -70,6 +70,7 @@ final class CreateIssueService {
         guard let client = appState.currentClient() else { return }
         if projects.isEmpty {
             projects = (try? await client.visibleProjects()) ?? []
+            KnownProjects.update(projects.map(\.key))
         }
         if teamFieldId == nil || sprintFieldId == nil {
             let fields = await JiraFieldCatalog.shared.allFields(client: client)
@@ -169,7 +170,7 @@ final class CreateIssueService {
                 descriptionMarkdown: String, teamId: String?,
                 componentIds: [String]) async throws -> String {
         guard let client = appState.currentClient() else {
-            throw JiraError.api(message: "Nicht mit Jira verbunden.")
+            throw JiraError.api(message: String(localized: "Nicht mit Jira verbunden."))
         }
         var fields: [String: Any] = [
             "project": ["key": projectKey],

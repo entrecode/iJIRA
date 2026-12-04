@@ -1,0 +1,25 @@
+name: Feature request
+description: An idea that would make iJIRA more useful.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or German, both are fine. Please don't paste confidential ticket content — this repository is public.
+  - type: textarea
+    id: description
+    attributes:
+      label: What would you like iJIRA to do?
+      description: Describe the problem you are trying to solve, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you handle this today?
+      description: E.g. "I switch to the Jira web app to …"
+  - type: input
+    id: version
+    attributes:
+      label: iJIRA version
+      placeholder: "1.5.0 (123)"

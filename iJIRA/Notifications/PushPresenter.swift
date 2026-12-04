@@ -33,10 +33,10 @@ final class PushPresenter: NSObject, UNUserNotificationCenterDelegate {
 
     func registerCategories() {
         let open = UNNotificationAction(identifier: Self.actionOpen,
-                                        title: "Im Web öffnen",
+                                        title: String(localized: "Im Web öffnen"),
                                         options: [.foreground])
         let read = UNNotificationAction(identifier: Self.actionRead,
-                                        title: "Als gelesen",
+                                        title: String(localized: "Als gelesen", comment: "Mitteilungs-Aktion: als gelesen markieren"),
                                         options: [])
         let category = UNNotificationCategory(identifier: Self.categoryId,
                                               actions: [open, read],
@@ -87,7 +87,7 @@ final class PushPresenter: NSObject, UNUserNotificationCenterDelegate {
     private func presentSummary(count: Int) {
         let content = UNMutableNotificationContent()
         content.title = "iJIRA"
-        content.body = "\(count) neue Benachrichtigungen"
+        content.body = String(localized: "\(count) neue Benachrichtigungen")
         content.sound = .default
         let request = UNNotificationRequest(identifier: "summary",
                                             content: content,

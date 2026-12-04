@@ -114,29 +114,26 @@ extension Date {
     /// ist ein statischer String und „tickt" nicht von selbst — für Labels in
     /// langlebigen Views `RelativeTimeText` verwenden.
     func relativeShort(to reference: Date = Date()) -> String {
+        // Unter einer Minute — auch knapp „in der Zukunft“, weil
+        // `RelativeTimeText` mit dem Startzeitpunkt seiner Timeline rechnet
+        // und frisch geladene Daten jünger sind: „gerade eben“ statt „in 0 s“.
+        if abs(reference.timeIntervalSince(self)) < 60 {
+            return String(localized: "gerade eben")
+        }
         let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
+        formatter.locale = AppTime.locale
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: self, relativeTo: reference)
     }
 
     /// Genaues Datum samt Uhrzeit („Mittwoch, 5. August 2026 um 10:14") — die
     /// Auflösung hinter jeder relativen Angabe, siehe `RelativeTimeText`.
-    ///
-    /// Zeitzone bewusst explizit auf Europe/Berlin statt Systemzeit: So nennen
-    /// alle im Team dieselbe Uhrzeit, auch wenn jemand gerade woanders sitzt.
+    /// Zeitzone und Sprache kommen aus `AppTime`.
     var absoluteLong: String { Date.absoluteFormatter.string(from: self) }
 
     // Einmal aufgebaut: Formatter sind teuer, und `RelativeTimeText` rendert
     // minütlich neu — je sichtbarer Zeile.
-    fileprivate static let absoluteFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateStyle = .full
-        formatter.timeStyle = .short
-        return formatter
-    }()
+    fileprivate static let absoluteFormatter = AppTime.displayFormatter(date: .full, time: .short)
 }
 
 /// Selbst-aktualisierendes Relativ-Zeitlabel. `RelativeDateTimeFormatter`
@@ -145,11 +142,27 @@ extension Date {
 /// bei geöffnetem Popover nicht stehen bleibt. Font/Farbe erbt der innere
 /// `Text` aus der Umgebung.
 struct RelativeTimeText: View {
+    /// Satz um die relative Angabe — als ein Schlüssel übersetzt, damit
+    /// Sprachen mit anderer Wortstellung („5分前時点“) nicht kaputtgehen.
+    enum Phrase {
+        case plain
+        /// „Stand vor 5 Min.“
+        case asOf
+        /// „Aktualisiert vor 5 Min.“
+        case updated
+    }
+
     let date: Date
+    var phrase: Phrase = .plain
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            Text(date.relativeShort(to: context.date))
+            let relative = date.relativeShort(to: context.date)
+            switch phrase {
+            case .plain: Text(relative)
+            case .asOf: Text("Stand \(relative)")
+            case .updated: Text("Aktualisiert \(relative)")
+            }
         }
         // Mouse-over löst die relative Angabe in Datum + Uhrzeit auf.
         .help(date.absoluteLong)

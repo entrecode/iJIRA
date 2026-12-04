@@ -183,7 +183,7 @@ struct ConversationView: View {
             let page = try await client.commentsPage(issueKey: issueKey, startAt: knownComments)
             for comment in page.comments {
                 let isOwn = comment.author?.accountId == appState.accountId
-                let author = comment.author?.displayName ?? "jemand"
+                let author = comment.author?.displayName ?? String(localized: "jemand")
                 var adfJSON: String?
                 if let body = comment.body, let data = try? JSONEncoder().encode(body) {
                     adfJSON = String(data: data, encoding: .utf8)
@@ -193,7 +193,7 @@ struct ConversationView: View {
                     issueKey: issueKey,
                     issueSummary: items.first?.issueSummary ?? issueKey,
                     kind: .comment,
-                    title: "Kommentar von \(author)",
+                    title: String(localized: "Kommentar von \(author)"),
                     bodyPreview: String(comment.bodyText.prefix(280)),
                     actorName: author,
                     actorAvatarURLString: comment.author?.avatar48,
@@ -213,7 +213,7 @@ struct ConversationView: View {
                 olderFullyLoaded = true
             }
         } catch {
-            loadOlderError = (error as? JiraError)?.userMessage ?? "Laden fehlgeschlagen."
+            loadOlderError = (error as? JiraError)?.userMessage ?? String(localized: "Laden fehlgeschlagen.")
         }
     }
 
@@ -230,12 +230,12 @@ struct ConversationView: View {
             let tokens = try await CommentMediaUpload.uploadTokens(
                 client: client, issueKey: issueKey, urls: urls)
             guard !tokens.isEmpty else {
-                sendError = "Keine lesbaren Dateien im Drop."
+                sendError = String(localized: "Keine lesbaren Dateien im Drop.")
                 return
             }
             replyText = CommentMediaUpload.appending(tokens, to: replyText)
         } catch {
-            sendError = (error as? JiraError)?.userMessage ?? "Upload fehlgeschlagen."
+            sendError = (error as? JiraError)?.userMessage ?? String(localized: "Upload fehlgeschlagen.")
         }
     }
 
@@ -254,7 +254,7 @@ struct ConversationView: View {
 
             let displayName: String
             if case .connected(let name, _) = appState.connection { displayName = name }
-            else { displayName = "Ich" }
+            else { displayName = String(localized: "Ich") }
 
             var adfJSON: String?
             if let body = comment.body, let data = try? JSONEncoder().encode(body) {
@@ -266,7 +266,7 @@ struct ConversationView: View {
                 issueKey: issueKey,
                 issueSummary: items.first?.issueSummary ?? issueKey,
                 kind: .comment,
-                title: "Kommentar von \(displayName)",
+                title: String(localized: "Kommentar von \(displayName)"),
                 bodyPreview: String(trimmed.prefix(280)),
                 actorName: displayName,
                 actorAvatarURLString: appState.myAvatarURLString,
@@ -282,7 +282,7 @@ struct ConversationView: View {
             replyText = ""
             CommentDrafts.shared[issueKey] = ""
         } catch {
-            sendError = (error as? JiraError)?.userMessage ?? "Senden fehlgeschlagen."
+            sendError = (error as? JiraError)?.userMessage ?? String(localized: "Senden fehlgeschlagen.")
         }
     }
 }
@@ -330,7 +330,7 @@ private struct MessageBubble: View {
             }
             VStack(alignment: notification.isOwn ? .trailing : .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(notification.isOwn ? "Ich" : notification.actorName)
+                    Text(notification.isOwn ? String(localized: "Ich") : notification.actorName)
                         .font(.caption.weight(.semibold))
                     RelativeTimeText(date: notification.createdAt).font(.caption2).foregroundStyle(.tertiary)
                 }
@@ -375,7 +375,7 @@ private struct MessageBubble: View {
         } else if let rich = renderADF(notification.bodyADFJSON) {
             Text(rich)
         } else {
-            Text(notification.bodyPreview.isEmpty ? "(kein Text)" : notification.bodyPreview)
+            Text(notification.bodyPreview.isEmpty ? String(localized: "(kein Text)") : notification.bodyPreview)
         }
     }
 

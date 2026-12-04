@@ -45,6 +45,12 @@ xcodegen generate      # nach jedem Ändern der project.yml erneut ausführen
 open iJIRA.xcodeproj   # dann in Xcode: ⌘R
 ```
 
+### Texte und Übersetzungen
+
+Die App gibt es auf Deutsch, Englisch, Spanisch, Französisch, Japanisch und Portugiesisch (Brasilien). Quellsprache im Code ist Deutsch, die Übersetzungen stehen im String Catalog `iJIRA/Resources/Localizable.xcstrings`; ohne passende Systemsprache startet die App auf Englisch.
+
+Sichtbare Texte sind entweder Literale in SwiftUI-Views (`Text("…")`, `Button("…")`) oder `String(localized: "…")`, nie nackte `String`s. Zahlen in Texten als `Int` interpolieren, Pluralformen stehen im Katalog. Nach dem Bauen gleicht `scripts/sync-strings.sh` den Katalog mit dem Code ab, ergänzt die deutschen Einträge (ohne sie zeigt macOS deutschen Nutzern den englischen Fallback) und listet fehlende Übersetzungen auf.
+
 Lokale Builds tragen die Fallback-Version aus der `project.yml`. Die echte Version bekommen erst Release-Builds — abgeleitet aus dem neuesten Git-Tag (Marketing-Version) und der Commit-Anzahl (Build-Nummer, sichtbar in Einstellungen und „Über iJIRA“).
 
 ## Releaseprozess
@@ -92,4 +98,4 @@ Es gibt keinen Updateserver. Die App liest `appcast.xml` von `raw.githubusercont
 
 `notarize.sh` erzeugt also nie eine neue Version — es baut, was Git hergibt. Direkt von einem ungetaggten Stand gebaut, trägt die App die Version des letzten Tags mit höherer Build-Nummer.
 
-Weitere Details zur Architektur finden sich in der [KONZEPT.md](KONZEPT.md).
+Weitere Details zur Architektur finden sich in der [docs/KONZEPT.md](docs/KONZEPT.md).

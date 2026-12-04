@@ -4,8 +4,8 @@ import SwiftUI
 ///
 /// Drei Blöcke untereinander, alle nach Thema (Epic) gruppiert:
 /// 1. **Aktueller Sprint** — pro Thema die im Sprint geloggte Zeit, Themen
-///    absteigend nach Zeit, Issues getrennt in „fertig" (die beiden hintersten
-///    Board-Spalten) und „nicht fertig".
+///    absteigend nach Zeit, Issues getrennt in „fertig" (ab der Spalte unter
+///    „Fertig ab“, siehe `ReviewStore.doneFromIndex`) und „nicht fertig".
 /// 2. **Nächster Sprint** — was geplant ist, ohne fertig/nicht-fertig.
 /// 3. **Nicht eingeplant** — meine offenen Issues ohne Sprint.
 struct ReviewView: View {
@@ -42,7 +42,7 @@ struct ReviewView: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(store.boardStore.boardDisplayNames[store.boardStore.selectedBoardId ?? -1]
-                         ?? "Board wählen")
+                         ?? String(localized: "Board wählen"))
                         .font(.callout.weight(.semibold))
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2)
@@ -69,10 +69,7 @@ struct ReviewView: View {
                     .foregroundStyle(.orange)
                     .lineLimit(1)
             } else if let fetchedAt = store.selectedSnapshot?.fetchedAt {
-                HStack(spacing: 3) {
-                    Text("Stand")
-                    RelativeTimeText(date: fetchedAt)
-                }
+                RelativeTimeText(date: fetchedAt, phrase: .asOf)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -104,7 +101,7 @@ struct ReviewView: View {
             ContentUnavailableView {
                 Label("Keine Daten", systemImage: "chart.bar.doc.horizontal")
             } description: {
-                Text(store.lastError ?? "Board wählen und mit ⌘R laden.")
+                Text(store.lastError ?? String(localized: "Board wählen und mit ⌘R laden."))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -120,23 +117,22 @@ struct ReviewView: View {
 
         ReviewSection(
             title: "Aktueller Sprint",
-            subtitle: snapshot.sprintName ?? "Kein laufender Sprint",
+            subtitle: snapshot.sprintName ?? String(localized: "Kein laufender Sprint"),
             detail: snapshot.currentThemes.isEmpty ? nil : [
-                "\(snapshot.currentThemes.count) Themen",
-                "\(issues) Issues",
-                "\(done)/\(rows) fertig",
+                String(localized: "\(snapshot.currentThemes.count) Themen"),
+                String(localized: "\(issues) Issues"),
+                String(localized: "\(done)/\(rows) fertig"),
                 Self.timeSummary(snapshot),
             ].joined(separator: " · "),
-            hint: snapshot.doneColumnNames.isEmpty
-                ? nil
-                : "fertig = " + snapshot.doneColumnNames.joined(separator: " / ")
+            hint: nil,
+            accessory: AnyView(doneFromMenu(snapshot))
         ) {
             if snapshot.currentThemes.isEmpty {
                 emptyHint(!snapshot.supportsSprints
-                          ? "Dieses Board arbeitet ohne Sprints (Kanban) — für Review & Plan ein Scrum-Board wählen."
+                          ? String(localized: "Dieses Board arbeitet ohne Sprints — für Review & Plan ein Board mit Sprints wählen.")
                           : snapshot.sprintName == nil
-                          ? "Dieses Board hat gerade keinen laufenden Sprint."
-                          : "Dir ist in diesem Sprint nichts zugewiesen. 🎉")
+                          ? String(localized: "Dieses Board hat gerade keinen laufenden Sprint.")
+                          : String(localized: "Dir ist in diesem Sprint nichts zugewiesen. 🎉"))
             } else {
                 ForEach(snapshot.currentThemes) { theme in
                     // Ohne Zeitquelle wären die Spalten nur leere Striche.
@@ -153,19 +149,19 @@ struct ReviewView: View {
     private func nextSprintSection(_ snapshot: ReviewStore.Snapshot) -> some View {
         ReviewSection(
             title: "Nächster Sprint",
-            subtitle: snapshot.nextSprintName ?? "Kein geplanter Sprint",
+            subtitle: snapshot.nextSprintName ?? String(localized: "Kein geplanter Sprint"),
             detail: snapshot.nextThemes.isEmpty ? nil : [
-                "\(snapshot.nextThemes.count) Themen",
-                "\(snapshot.nextThemes.reduce(0) { $0 + $1.issueCount }) Issues",
+                String(localized: "\(snapshot.nextThemes.count) Themen"),
+                String(localized: "\(snapshot.nextThemes.reduce(0) { $0 + $1.issueCount }) Issues"),
             ].joined(separator: " · "),
             hint: nil
         ) {
             if snapshot.nextThemes.isEmpty {
                 emptyHint(!snapshot.supportsSprints
-                          ? "Kanban-Board — keine Sprintplanung."
+                          ? String(localized: "Board ohne Sprints — keine Sprintplanung.")
                           : snapshot.nextSprintName == nil
-                          ? "Für dieses Board ist kein weiterer Sprint angelegt."
-                          : "Dir ist für den nächsten Sprint noch nichts zugewiesen.")
+                          ? String(localized: "Für dieses Board ist kein weiterer Sprint angelegt.")
+                          : String(localized: "Dir ist für den nächsten Sprint noch nichts zugewiesen."))
             } else {
                 ForEach(snapshot.nextThemes) { theme in
                     ReviewThemeCard(theme: theme, splitDone: false, showTime: false)
@@ -180,15 +176,15 @@ struct ReviewView: View {
     private func unplannedSection(_ snapshot: ReviewStore.Snapshot) -> some View {
         ReviewSection(
             title: "Nicht eingeplant",
-            subtitle: "Dir zugewiesen, offen, in keinem Sprint",
+            subtitle: String(localized: "Dir zugewiesen, offen, in keinem Sprint"),
             detail: snapshot.unplannedThemes.isEmpty ? nil : [
-                "\(snapshot.unplannedThemes.count) Themen",
-                "\(snapshot.unplannedThemes.reduce(0) { $0 + $1.issueCount }) Issues",
+                String(localized: "\(snapshot.unplannedThemes.count) Themen"),
+                String(localized: "\(snapshot.unplannedThemes.reduce(0) { $0 + $1.issueCount }) Issues"),
             ].joined(separator: " · "),
             hint: nil
         ) {
             if snapshot.unplannedThemes.isEmpty {
-                emptyHint("Nichts Offenes außerhalb der Sprints.")
+                emptyHint(String(localized: "Nichts Offenes außerhalb der Sprints."))
             } else {
                 ForEach(snapshot.unplannedThemes) { theme in
                     ReviewThemeCard(theme: theme, splitDone: false, showTime: false)
@@ -200,26 +196,64 @@ struct ReviewView: View {
     /// „4h 15m geloggt (Harvest, 22.07.–28.07.)" — Summe, Quelle und Zeitraum
     /// in einem, damit im Review niemand über die Zahlen rätseln muss.
     private static func timeSummary(_ snapshot: ReviewStore.Snapshot) -> String {
+        let duration = snapshot.currentSeconds.asWorkDuration
         switch snapshot.timeSource {
         case .none:
-            return "keine Zeiten (Harvest aktiv, aber kein Sprintzeitraum)"
+            return String(localized: "keine Zeiten (Harvest aktiv, aber kein Sprintzeitraum)")
         case .jiraTotals:
-            return "\(snapshot.currentSeconds.asWorkDuration) gesamt (Jira, Sprintzeitraum unbekannt)"
+            return String(localized: "\(duration) gesamt (Jira, Sprintzeitraum unbekannt)")
         case .harvest, .jiraWorklogs:
             let source = snapshot.timeSource.label
-            return "\(snapshot.currentSeconds.asWorkDuration) geloggt (\(source)\(range(snapshot)))"
+            if let range = range(snapshot) {
+                return String(localized: "\(duration) geloggt (\(source), \(range))")
+            }
+            return String(localized: "\(duration) geloggt (\(source))")
         }
     }
 
-    /// „, 22.07.–28.07." — der Zeitraum, über den die Zeiten gezählt wurden.
-    /// Deployte Umgebungen laufen in UTC, deshalb explizit Europe/Berlin.
-    private static func range(_ snapshot: ReviewStore.Snapshot) -> String {
-        guard let start = snapshot.sprintStart, let end = snapshot.sprintEnd else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateFormat = "dd.MM."
-        return ", \(formatter.string(from: start))–\(formatter.string(from: end))"
+    /// „Fertig ab: Test ▾“ — ab welcher Board-Spalte Issues als fertig zählen.
+    @ViewBuilder
+    private func doneFromMenu(_ snapshot: ReviewStore.Snapshot) -> some View {
+        if let columns = snapshot.columnNames, let first = snapshot.doneColumnNames.first {
+            let isCustom = store.doneFromColumn(boardId: snapshot.boardId) != nil
+            Menu {
+                ForEach(columns, id: \.self) { name in
+                    Button {
+                        store.setDoneFrom(column: name, boardId: snapshot.boardId)
+                    } label: {
+                        if name == first {
+                            Label(name, systemImage: "checkmark")
+                        } else {
+                            Text(name)
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    store.setDoneFrom(column: nil, boardId: snapshot.boardId)
+                } label: {
+                    if isCustom {
+                        Text("Automatisch (Status-Kategorie „Erledigt“)")
+                    } else {
+                        Label("Automatisch (Status-Kategorie „Erledigt“)", systemImage: "checkmark")
+                    }
+                }
+            } label: {
+                Text("Fertig ab: \(first)")
+                    .font(.caption)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Ab dieser Board-Spalte zählen Issues im Review als fertig.")
+        }
+    }
+
+    /// „22.07.–28.07." — der Zeitraum, über den die Zeiten gezählt wurden.
+    /// Zeitzone und Datumsformat siehe `AppTime`.
+    private static func range(_ snapshot: ReviewStore.Snapshot) -> String? {
+        guard let start = snapshot.sprintStart, let end = snapshot.sprintEnd else { return nil }
+        let formatter = AppTime.displayFormatter(template: "ddMM")
+        return "\(formatter.string(from: start))–\(formatter.string(from: end))"
     }
 
     private func emptyHint(_ text: String) -> some View {
@@ -234,10 +268,12 @@ struct ReviewView: View {
 
 /// Überschrift eines der drei Blöcke plus dessen Inhalt.
 private struct ReviewSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let subtitle: String
     let detail: String?
     let hint: String?
+    /// Bedienelement rechts in der Titelzeile (z. B. „Fertig ab“).
+    var accessory: AnyView? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -253,6 +289,9 @@ private struct ReviewSection<Content: View>: View {
                     Text(hint)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
+                }
+                if let accessory {
+                    accessory
                 }
             }
             if let detail {
@@ -366,7 +405,7 @@ private struct ReviewThemeCard: View {
     }
 
     @ViewBuilder
-    private func group(_ label: String, rows: [ReviewStore.Row], tint: Color) -> some View {
+    private func group(_ label: LocalizedStringKey, rows: [ReviewStore.Row], tint: Color) -> some View {
         if !rows.isEmpty {
             HStack(spacing: 5) {
                 Circle().fill(tint).frame(width: 5, height: 5)

@@ -178,20 +178,17 @@ private struct ArchivedBanner: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.orange.opacity(0.35), lineWidth: 1))
     }
 
-    /// „am 05.10.2026 von Simon Scherzinger" — Datum in Europe/Berlin.
+    /// „Archiviert am 05.10.2026 von Erika Mustermann" — Datum siehe `AppTime`.
     private var details: String? {
-        var parts: [String] = []
-        if let date = status.archivedOn {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "de_DE")
-            formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-            formatter.dateFormat = "dd.MM.yyyy"
-            parts.append("am \(formatter.string(from: date))")
+        let date = status.archivedOn.map {
+            AppTime.displayFormatter(date: .medium, time: .none).string(from: $0)
         }
-        if let name = status.archivedBy {
-            parts.append("von \(name)")
+        switch (date, status.archivedBy) {
+        case let (date?, name?): return String(localized: "Archiviert am \(date) von \(name)")
+        case let (date?, nil): return String(localized: "Archiviert am \(date)")
+        case let (nil, name?): return String(localized: "Archiviert von \(name)")
+        case (nil, nil): return nil
         }
-        return parts.isEmpty ? nil : "Archiviert " + parts.joined(separator: " ")
     }
 }
 
@@ -301,7 +298,9 @@ struct IssueKeyChip: View {
         }
         .buttonStyle(.plain)
         .glassChip()
-        .help(webURL == nil ? "Key kopieren" : "Key kopieren — Rechtsklick für den Link")
+        .help(webURL == nil
+              ? String(localized: "Key kopieren")
+              : String(localized: "Key kopieren — Rechtsklick für den Link"))
         .contextMenu {
             CopyMenuItems(key: key, webURL: webURL, copied: $copied)
         }

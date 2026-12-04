@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in iJIRA doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time! English or German, both are fine.
+        Please **never** paste API tokens, passwords or confidential ticket content here — this repository is public.
+  - type: input
+    id: version
+    attributes:
+      label: iJIRA version
+      description: Filled in automatically when you use "Help → Report a Problem…" in the app. Otherwise see Settings or "About iJIRA".
+      placeholder: "1.5.0 (123)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "Version 15.1 (Build 24B83)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open an issue from …
+        2. Click …
+        3. …
+  - type: dropdown
+    id: project-type
+    attributes:
+      label: Jira project type (if it matters)
+      options:
+        - Don't know / not relevant
+        - Company-managed (Jira Software)
+        - Team-managed (Jira Software)
+        - Jira Service Management
+        - Jira Work Management / Business
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: |
+        Run this in Terminal right after the problem occurred and paste the relevant part.
+        Check the output before posting — it can contain issue keys and names.
+        `log show --last 30m --info --predicate 'subsystem == "de.entrecode.iJIRA"'`
+      render: text

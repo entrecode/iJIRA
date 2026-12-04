@@ -25,9 +25,9 @@ struct ADFMarkdownConversion {
             else { other += 1 }
         }
         var parts: [String] = []
-        if media > 0 { parts.append("\(media) Anhang-Block\(media > 1 ? "s" : "")") }
-        if tables > 0 { parts.append("\(tables) Tabelle\(tables > 1 ? "n" : "") mit verbundenen Zellen o. Ä.") }
-        if other > 0 { parts.append("\(other) Spezial-Block\(other > 1 ? "s" : "") (Panel o. Ä.)") }
+        if media > 0 { parts.append(String(localized: "\(media) Anhang-Blocks")) }
+        if tables > 0 { parts.append(String(localized: "\(tables) Tabellen mit verbundenen Zellen o. Ä.")) }
+        if other > 0 { parts.append(String(localized: "\(other) Spezial-Blocks (Panel o. Ä.)")) }
         return parts.joined(separator: ", ")
     }
 }

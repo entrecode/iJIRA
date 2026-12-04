@@ -172,10 +172,10 @@ final class SyncEngine {
             let duration = Date().timeIntervalSince(started)
             Log.sync.info("Sync ok: \(issues.count) Issues, \(fresh.count) neu, \(duration, format: .fixed(precision: 1))s")
         } catch is CancellationError {
-            lastError = "Synchronisierung abgebrochen (Timeout)."
+            lastError = String(localized: "Synchronisierung abgebrochen (Timeout).")
             Log.sync.error("Sync abgebrochen (Watchdog/Cancel) nach \(Date().timeIntervalSince(started), format: .fixed(precision: 1))s")
         } catch let error as URLError where error.code == .cancelled {
-            lastError = "Synchronisierung abgebrochen (Timeout)."
+            lastError = String(localized: "Synchronisierung abgebrochen (Timeout).")
             Log.sync.error("Sync abgebrochen (URLError.cancelled) nach \(Date().timeIntervalSince(started), format: .fixed(precision: 1))s")
         } catch let error as JiraError {
             if case .rateLimited(let retryAfter) = error {
@@ -267,7 +267,7 @@ final class SyncEngine {
                 let created = JiraDate.parse(comment.created) ?? .distantPast
                 let isHistorical = created <= historicalCutoff
 
-                let author = comment.author?.displayName ?? "jemand"
+                let author = comment.author?.displayName ?? String(localized: "jemand")
                 var adfJSON: String?
                 if let body = comment.body, let data = try? JSONEncoder().encode(body) {
                     adfJSON = String(data: data, encoding: .utf8)
@@ -277,7 +277,7 @@ final class SyncEngine {
                     issueKey: issue.key,
                     issueSummary: issue.fields.summary,
                     kind: .comment,
-                    title: isOwn ? "Kommentar von \(author)" : "Neuer Kommentar von \(author)",
+                    title: isOwn ? String(localized: "Kommentar von \(author)") : String(localized: "Neuer Kommentar von \(author)"),
                     bodyPreview: String(comment.bodyText.prefix(280)),
                     actorName: author,
                     actorAvatarURLString: comment.author?.avatar48,
@@ -306,7 +306,7 @@ final class SyncEngine {
                 let created = JiraDate.parse(history.created) ?? .distantPast
                 let isHistorical = created <= historicalCutoff
 
-                let author = history.author?.displayName ?? "jemand"
+                let author = history.author?.displayName ?? String(localized: "jemand")
                 for item in history.items {
                     guard let event = describe(item: item, author: author) else { continue }
                     let notification = JiraNotification(
@@ -347,12 +347,12 @@ final class SyncEngine {
         switch item.field {
         case "status":
             return (.statusChange,
-                    "\(author) änderte den Status",
+                    String(localized: "\(author) änderte den Status"),
                     "\(item.fromString ?? "?") → \(item.toString ?? "?")")
         case "assignee":
             let assignee = item.toString ?? ""
-            let body = assignee.isEmpty ? "Zuweisung aufgehoben" : "Zugewiesen an \(assignee)"
-            return (.assignment, "\(author) änderte die Zuweisung", body)
+            let body = assignee.isEmpty ? String(localized: "Zuweisung aufgehoben") : String(localized: "Zugewiesen an \(assignee)")
+            return (.assignment, String(localized: "\(author) änderte die Zuweisung"), body)
         default:
             return nil // andere Feldänderungen ignorieren wir in M1
         }

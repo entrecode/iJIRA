@@ -54,7 +54,7 @@ struct BoardView: View {
         ContentUnavailableView {
             Label("Keine Boards", systemImage: "rectangle.split.3x1")
         } description: {
-            Text(store.lastError ?? "Boards werden nach dem Verbinden automatisch geladen.")
+            Text(store.lastError ?? String(localized: "Boards werden nach dem Verbinden automatisch geladen."))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -70,6 +70,15 @@ struct BoardView: View {
                 } else {
                     columnsView(snapshot: snapshot)
                 }
+            } else if let boardId = store.selectedBoardId, let error = store.boardErrors[boardId] {
+                ContentUnavailableView {
+                    Label("Board konnte nicht geladen werden", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Erneut versuchen") { store.kickRefresh() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView("Lade Board …")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,7 +104,7 @@ struct BoardView: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(store.boardDisplayNames[store.selectedBoardId ?? -1]
-                         ?? store.selectedBoard?.name ?? "Board wählen")
+                         ?? store.selectedBoard?.name ?? String(localized: "Board wählen"))
                         .font(.callout.weight(.semibold))
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption2)
@@ -123,10 +132,7 @@ struct BoardView: View {
                     .lineLimit(1)
             } else if let fetchedAt = store.selectedSnapshot?.fetchedAt,
                       Date().timeIntervalSince(fetchedAt) > 300 {
-                HStack(spacing: 3) {
-                    Text("Stand")
-                    RelativeTimeText(date: fetchedAt)
-                }
+                RelativeTimeText(date: fetchedAt, phrase: .asOf)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -137,14 +143,14 @@ struct BoardView: View {
 
     private func boardEmptyHint(snapshot: BoardStore.BoardSnapshot) -> some View {
         ContentUnavailableView {
-            Label(snapshot.sprintName == nil && store.selectedBoard?.type != "kanban"
-                  ? "Kein aktiver Sprint"
-                  : "Keine eigenen Issues",
+            Label(snapshot.sprintName == nil && store.supportsSprints(boardId: snapshot.boardId)
+                  ? String(localized: "Kein aktiver Sprint")
+                  : String(localized: "Keine eigenen Issues"),
                   systemImage: "checkmark.circle")
         } description: {
-            Text(snapshot.sprintName == nil && store.selectedBoard?.type != "kanban"
-                 ? "Dieses Board hat gerade keinen laufenden Sprint."
-                 : "Dir ist hier aktuell nichts zugewiesen. 🎉")
+            Text(snapshot.sprintName == nil && store.supportsSprints(boardId: snapshot.boardId)
+                 ? String(localized: "Dieses Board hat gerade keinen laufenden Sprint.")
+                 : String(localized: "Dir ist hier aktuell nichts zugewiesen. 🎉"))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

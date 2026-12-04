@@ -47,12 +47,17 @@ struct ConnectionSettingsView: View {
             statusBanner
 
             field(title: "Jira Site-URL") {
-                TextField("https://dein-team.atlassian.net", text: $appState.siteURLString)
+                // String statt LocalizedStringKey: sonst formatiert SwiftUI die
+                // Beispiel-URL im Platzhalter als blauen Link.
+                TextField(String(localized: "https://firma.atlassian.net"), text: $appState.siteURLString)
                     .textFieldStyle(.roundedBorder)
+                Text("Der Name vor .atlassian.net genügt, ein kopierter Jira-Link geht auch.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             field(title: "E-Mail") {
-                TextField("name@firma.de", text: $appState.email)
+                TextField(String(localized: "name@firma.de"), text: $appState.email)
                     .textFieldStyle(.roundedBorder)
             }
 
@@ -66,7 +71,7 @@ struct ConnectionSettingsView: View {
                 Button {
                     Task { await appState.connect() }
                 } label: {
-                    Text(appState.isConnected ? "Erneut prüfen" : "Verbinden")
+                    Text(appState.isConnected ? String(localized: "Erneut prüfen") : String(localized: "Verbinden"))
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(appState.isConnecting)
@@ -84,7 +89,7 @@ struct ConnectionSettingsView: View {
         Group {
             switch appState.connection {
             case .disconnected:
-                label("Nicht verbunden", systemImage: "circle.dashed", color: .secondary)
+                label(String(localized: "Nicht verbunden"), systemImage: "circle.dashed", color: .secondary)
             case .connecting:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -92,7 +97,7 @@ struct ConnectionSettingsView: View {
                 }
             case .connected(let name, let mail):
                 VStack(alignment: .leading, spacing: 4) {
-                    label("Verbunden als \(name)", systemImage: "checkmark.circle.fill", color: .green)
+                    label(String(localized: "Verbunden als \(name)"), systemImage: "checkmark.circle.fill", color: .green)
                     Text(mail).font(.caption).foregroundStyle(.secondary)
                 }
             case .failed(let message):
@@ -109,7 +114,7 @@ struct ConnectionSettingsView: View {
         }
     }
 
-    private func field<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func field<Content: View>(title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             content()
@@ -141,7 +146,8 @@ struct HarvestSettingsView: View {
             }
 
             HStack {
-                Button(harvest.verifiedUserName == nil ? "Verbinden" : "Erneut prüfen") {
+                Button(harvest.verifiedUserName == nil ? String(localized: "Verbinden")
+                                                       : String(localized: "Erneut prüfen")) {
                     Task { await harvest.verify() }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -213,11 +219,11 @@ struct HarvestSettingsView: View {
 
     private func taskLabel(_ taskAssignment: HarvestTaskAssignment) -> String {
         taskAssignment.billable == true
-            ? "\(taskAssignment.task.name) (billable)"
+            ? String(localized: "\(taskAssignment.task.name) (billable)")
             : taskAssignment.task.name
     }
 
-    private func field<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func field<Content: View>(title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             content()
@@ -287,7 +293,7 @@ struct GeneralSettingsView: View {
             }
             launchAtLoginError = nil
         } catch {
-            launchAtLoginError = "Login-Item konnte nicht geändert werden: \(error.localizedDescription)"
+            launchAtLoginError = String(localized: "Login-Item konnte nicht geändert werden: \(error.localizedDescription)")
             launchAtLogin = service.status == .enabled
         }
     }

@@ -119,6 +119,16 @@ struct JiraClient: Sendable {
         return result
     }
 
+    /// Status-Kategorie je Status-ID der Site ("new", "indeterminate", "done").
+    func statusCategories() async throws -> [String: String] {
+        let statuses = try await get("rest/api/3/status", as: [SiteStatusDTO].self)
+        var result: [String: String] = [:]
+        for status in statuses {
+            if let key = status.statusCategory?.key { result[status.id] = key }
+        }
+        return result
+    }
+
     func boardConfiguration(boardId: Int) async throws -> BoardConfigurationDTO {
         try await get("rest/agile/1.0/board/\(boardId)/configuration",
                       as: BoardConfigurationDTO.self)
@@ -289,9 +299,17 @@ struct JiraClient: Sendable {
 
     // MARK: - Issue anlegen
 
-    func visibleProjects(maxResults: Int = 200) async throws -> [ProjectSummaryDTO] {
-        try await get("rest/api/3/project/search?maxResults=\(maxResults)&orderBy=name",
-                      as: ProjectSearchResponse.self).values
+    /// Alle sichtbaren Projekte (paginiert, höchstens 20 Seiten à 100).
+    func visibleProjects() async throws -> [ProjectSummaryDTO] {
+        var result: [ProjectSummaryDTO] = []
+        for _ in 0..<20 {
+            let page = try await get(
+                "rest/api/3/project/search?startAt=\(result.count)&maxResults=100&orderBy=name",
+                as: ProjectSearchResponse.self)
+            result += page.values
+            if page.isLast != false || page.values.isEmpty { break }
+        }
+        return result
     }
 
     func createMetaIssueTypes(projectKey: String) async throws -> [CreateMetaIssueType] {
@@ -548,7 +566,7 @@ struct JiraClient: Sendable {
             guard payload.success else {
                 let messages = (payload.errors ?? []).compactMap(\.message)
                 throw JiraError.api(message: messages.isEmpty
-                    ? "Wiederherstellen fehlgeschlagen." : messages.joined(separator: " · "))
+                    ? String(localized: "Wiederherstellen fehlgeschlagen.") : messages.joined(separator: " · "))
             }
         } catch let graphQLError {
             Log.app.error("Unarchive via GraphQL fehlgeschlagen (\(String(describing: graphQLError), privacy: .public)) – versuche REST")
@@ -726,19 +744,21 @@ enum JiraError: Error {
         case .api(let message):
             return message
         case .invalidResponse:
-            return "Unerwartete Antwort vom Server."
+            return String(localized: "Unerwartete Antwort vom Server.")
         case .decoding:
-            return "Antwort konnte nicht gelesen werden."
+            return String(localized: "Antwort konnte nicht gelesen werden.")
         case .unauthorized:
-            return "Anmeldung fehlgeschlagen – E-Mail oder API-Token prüfen."
+            return String(localized: "Jira hat die Anmeldung abgelehnt. Prüfe E-Mail und API-Token: Tokens laufen nach spätestens einem Jahr ab, und Jira-Admins können sie sperren. Ein neues Token erstellst du in deinem Atlassian-Konto.")
         case .forbidden(let message):
-            return message ?? "Keine Berechtigung für diese Aktion."
+            return message ?? String(localized: "Keine Berechtigung für diese Aktion.")
         case .notFound:
-            return "Endpoint nicht gefunden – stimmt die Site-URL?"
+            // Jira antwortet auch bei fehlender Berechtigung (Issue-Security,
+            // kein Projektzugriff) mit 404 — nicht nur, wenn es nichts gibt.
+            return String(localized: "Nicht gefunden – das gibt es nicht, oder dir fehlt die Berechtigung dafür.")
         case .rateLimited:
-            return "Zu viele Anfragen – kurz warten."
+            return String(localized: "Zu viele Anfragen – kurz warten.")
         case .http(let status):
-            return "Serverfehler (HTTP \(status))."
+            return String(localized: "Serverfehler (HTTP \(status)).")
         }
     }
 }

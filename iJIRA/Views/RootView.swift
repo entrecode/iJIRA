@@ -147,7 +147,7 @@ struct RootView: View {
         Group {
             switch appState.connection {
             case .disconnected:
-                label("Nicht verbunden", systemImage: "circle.dashed", color: .secondary)
+                label(String(localized: "Nicht verbunden"), systemImage: "circle.dashed", color: .secondary)
             case .connecting:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -155,7 +155,7 @@ struct RootView: View {
                 }
             case .connected(let name, let mail):
                 VStack(alignment: .leading, spacing: 4) {
-                    label("Verbunden als \(name)", systemImage: "checkmark.circle.fill", color: .green)
+                    label(String(localized: "Verbunden als \(name)"), systemImage: "checkmark.circle.fill", color: .green)
                     Text(mail).font(.caption).foregroundStyle(.secondary)
                 }
             case .failed(let message):
@@ -179,13 +179,10 @@ struct RootView: View {
             // Gesundheits-Indikator: bleibt der Zeitstempel stehen, stimmt
             // etwas mit dem Sync nicht.
             if let synced = syncEngine.lastSyncedAt {
-                HStack(spacing: 3) {
-                    Text("Aktualisiert")
-                    RelativeTimeText(date: synced)
-                }
+                RelativeTimeText(date: synced, phrase: .updated)
                 .font(.caption2)
                 .foregroundStyle(syncEngine.lastError == nil ? Color.secondary : Color.orange)
-                .help(syncEngine.lastError ?? "Sync läuft normal")
+                .help(syncEngine.lastError ?? String(localized: "Sync läuft normal"))
             }
             Spacer()
             if host == .menuBar {

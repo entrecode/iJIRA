@@ -74,7 +74,7 @@ struct CreateIssueView: View {
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary, lineWidth: 1))
                 if descriptionText.isEmpty {
-                    Text("Beschreibung… (`code`, **fett**, @Name, ONE-123)")
+                    Text("Beschreibung… (`code`, **fett**, @Name, ABC-123)")
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 8)
@@ -121,7 +121,7 @@ struct CreateIssueView: View {
             && projectKey != nil && issueTypeId != nil && !isCreating
     }
 
-    private func gridLabel(_ text: String) -> some View {
+    private func gridLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -147,7 +147,7 @@ struct CreateIssueView: View {
     private var teamOptions: [CreateIssueService.TeamOption] {
         var options = service.teams
         if let teamId, !options.contains(where: { $0.id == teamId }) {
-            let name = service.startDefaults.teamName ?? "Aktuelles Team"
+            let name = service.startDefaults.teamName ?? String(localized: "Aktuelles Team")
             options.insert(CreateIssueService.TeamOption(id: teamId, name: name), at: 0)
         }
         return options
@@ -186,7 +186,9 @@ struct CreateIssueView: View {
     private var selectedComponentsLabel: String {
         let names = components.filter { selectedComponentIds.contains($0.id) }.map(\.name)
         if names.isEmpty {
-            return components.isEmpty ? "Keine im Projekt" : "Keine ausgewählt"
+            return components.isEmpty
+                ? String(localized: "Keine im Projekt", comment: "Komponenten-Auswahl im Neues-Issue-Dialog")
+                : String(localized: "Keine ausgewählt", comment: "Komponenten-Auswahl im Neues-Issue-Dialog")
         }
         return names.joined(separator: ", ")
     }

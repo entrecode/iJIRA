@@ -106,6 +106,12 @@ struct StatusDTO: Decodable, Sendable {
     let statusCategory: StatusCategoryDTO?
 }
 
+/// Status aus `GET /rest/api/3/status` — nur für die Zuordnung Status → Kategorie.
+struct SiteStatusDTO: Decodable, Sendable {
+    let id: String
+    let statusCategory: StatusCategoryDTO?
+}
+
 /// `key` ist "new" (To Do, grau), "indeterminate" (In Progress, blau)
 /// oder "done" (grün) — für die Status-Badge-Farbe.
 struct StatusCategoryDTO: Codable, Sendable {
@@ -166,8 +172,8 @@ struct IssueLinkDTO: Decodable, Sendable, Identifiable {
     /// Beschriftung `type.outward` ("blocks"). Siehe auch
     /// `JiraClient.createIssueLink`.
     var other: (issue: LinkedIssueDTO, label: String)? {
-        if let outwardIssue { return (outwardIssue, type.outward ?? type.name ?? "verlinkt") }
-        if let inwardIssue { return (inwardIssue, type.inward ?? type.name ?? "verlinkt") }
+        if let outwardIssue { return (outwardIssue, type.outward ?? type.name ?? String(localized: "verlinkt", comment: "Fallback-Beschriftung eines Issue-Links ohne Richtungsnamen")) }
+        if let inwardIssue { return (inwardIssue, type.inward ?? type.name ?? String(localized: "verlinkt", comment: "Fallback-Beschriftung eines Issue-Links ohne Richtungsnamen")) }
         return nil
     }
 }

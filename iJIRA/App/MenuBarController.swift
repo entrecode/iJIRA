@@ -136,7 +136,7 @@ final class MenuBarController: NSObject {
         guard let button = statusItem.button else { return }
         button.image = Self.statusBarIcon
         button.image?.accessibilityDescription = unread > 0
-            ? "iJIRA – \(unread) neue Benachrichtigungen"
+            ? String(localized: "iJIRA – \(unread) neue Benachrichtigungen")
             : "iJIRA"
         button.title = unread > 0 ? " \(unread)" : ""
     }

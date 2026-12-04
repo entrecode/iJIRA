@@ -17,13 +17,22 @@ struct MainWindowView: View {
     var body: some View {
         ZStack {
             WindowBackdrop().ignoresSafeArea()
-            VStack(spacing: 0) {
-                // zIndex hebt das Such-Vorschläge-Overlay über den Tab-Inhalt
-                // (spätere VStack-Geschwister lägen sonst darüber).
-                header
-                    .zIndex(10)
-                Divider().opacity(0.4)
-                content
+            if model.appState.needsSetup {
+                // Ohne Header: Tabs, Suche & Co. können vor dem Verbinden
+                // nichts. Ein Streifen oben hält das Fenster ziehbar.
+                SetupView(appState: model.appState)
+                    .overlay(alignment: .top) {
+                        WindowDragArea().frame(height: 28)
+                    }
+            } else {
+                VStack(spacing: 0) {
+                    // zIndex hebt das Such-Vorschläge-Overlay über den Tab-Inhalt
+                    // (spätere VStack-Geschwister lägen sonst darüber).
+                    header
+                        .zIndex(10)
+                    Divider().opacity(0.4)
+                    content
+                }
             }
         }
         .frame(minWidth: 900, minHeight: 640)
@@ -44,7 +53,7 @@ struct MainWindowView: View {
 
             Picker("Ansicht", selection: tabSelection) {
                 Text("Board").tag(MainWindowModel.Tab.board)
-                Text("Issue").tag(MainWindowModel.Tab.issue)
+                Text("Issue", comment: "Tab-Titel: Issue-Tab des Hauptfensters").tag(MainWindowModel.Tab.issue)
                 Text("Review & Plan").tag(MainWindowModel.Tab.review)
             }
             .pickerStyle(.segmented)
@@ -113,8 +122,8 @@ struct MainWindowView: View {
     }
 
     private var backHelp: String {
-        guard let target = model.backTarget() else { return "Zurück (⌘[)" }
-        return "Zurück zu \(model.title(for: target)) (⌘[) — gedrückt halten für den Verlauf, ⌘-Klick öffnet ein Issue im neuen Fenster"
+        guard let target = model.backTarget() else { return String(localized: "Zurück (⌘[)") }
+        return String(localized: "Zurück zu \(model.title(for: target)) (⌘[) — gedrückt halten für den Verlauf, ⌘-Klick öffnet ein Issue im neuen Fenster")
     }
 
     // MARK: - Inhalt
@@ -204,8 +213,8 @@ private struct FeedBellButton: View {
         // Platz für das überstehende Badge, damit es nicht am Rand klebt.
         .padding(.trailing, feed.unreadCount > 0 ? 8 : 0)
         .help(feed.unreadCount > 0
-              ? "Newsfeed – \(feed.unreadCount) ungelesen"
-              : "Newsfeed")
+              ? String(localized: "Newsfeed – \(feed.unreadCount) ungelesen")
+              : String(localized: "Newsfeed"))
         .popover(isPresented: $feed.isPresented, arrowEdge: .bottom) {
             RootView(appState: feed.appState,
                      store: feed.store,

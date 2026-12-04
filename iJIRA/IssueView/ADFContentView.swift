@@ -100,7 +100,7 @@ struct ADFContentView: View {
             return mediaViews([node])
 
         case "panel":
-            let tint = panelTint(node.attrs?.type)
+            let tint = panelTint(node.attrs?.panelType)
             return AnyView(
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: tint.icon).foregroundStyle(tint.color)
@@ -155,7 +155,7 @@ struct ADFContentView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(ordered ? "\(start + index)." : "•")
+                        Text(verbatim: ordered ? "\(start + index)." : "•")
                             .font(.body)
                             .foregroundStyle(.secondary)
                             .frame(minWidth: 16, alignment: .trailing)
@@ -230,7 +230,7 @@ struct ADFContentView: View {
         let alt = node.attrs?.alt
         guard let attachment = resolveAttachment(node.attrs) else {
             return AnyView(
-                Label(alt ?? "Anhang", systemImage: "paperclip")
+                Label(alt ?? String(localized: "Anhang"), systemImage: "paperclip")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.vertical, 6)
@@ -627,7 +627,9 @@ struct AttachmentTile: View {
             parts.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
         }
         let base = parts.joined(separator: " · ")
-        return onSave == nil ? base : "\(base)\nKlick öffnet, Rechtsklick → Herunterladen"
+        return onSave == nil
+            ? base
+            : String(localized: "\(base)\nKlick öffnet, Rechtsklick → Herunterladen")
     }
 
     private var symbolName: String {

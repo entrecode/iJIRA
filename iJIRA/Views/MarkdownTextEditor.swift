@@ -522,8 +522,9 @@ struct EditorToken {
     private func tooltip(in text: NSString) -> String {
         let label = labelRange.location == NSNotFound ? "" : text.substring(with: labelRange)
         switch kind {
-        case .mention: return "Erwähnung: \(label)"
-        case .media, .attachmentLink: return "Anhang: \(label.isEmpty ? "Datei" : label)"
+        case .mention: return String(localized: "Erwähnung: \(label)")
+        case .media, .attachmentLink:
+            return label.isEmpty ? String(localized: "Anhang: Datei") : String(localized: "Anhang: \(label)")
         }
     }
 

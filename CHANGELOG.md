@@ -9,6 +9,8 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+## [1.6.0] – 2026-12-04
+
 ### Neu
 
 - **Sechs Sprachen:** iJIRA gibt es jetzt auf Deutsch, Englisch, Spanisch,
@@ -410,7 +412,8 @@ Erstes Release: Menüleisten-App mit JIRA-Notifications als Messenger-artige
 Timeline, Antworten mit Markdown-Support (`code`, Code-Blöcke, **fett**,
 *kursiv*) und echten macOS-Push-Benachrichtigungen.
 
-[Unreleased]: https://github.com/entrecode/iJIRA/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/entrecode/iJIRA/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/entrecode/iJIRA/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/entrecode/iJIRA/compare/1.4.0...1.5.0
 [1.4.0]: https://github.com/entrecode/iJIRA/compare/1.3.0...1.4.0
 [1.3.0]: https://github.com/entrecode/iJIRA/compare/1.2.0...1.3.0

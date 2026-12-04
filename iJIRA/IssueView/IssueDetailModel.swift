@@ -62,6 +62,14 @@ final class IssueDetailModel {
     private(set) var thumbnails: [String: NSImage] = [:]
     private var thumbnailLoadsInFlight: Set<String> = []
 
+    /// Media-UUID → Attachment-ID. Jira-Web legt Dateien (PDF, ZIP, …) gern
+    /// ohne alt-Text in Kommentare; dann geht die Zuordnung nur über die UUID,
+    /// die der Content-Endpoint beim Redirect verrät (`JiraClient.mediaUUID`).
+    private(set) var mediaAttachmentIds: [String: String] = [:]
+    /// Bereits angefragte Attachment-IDs (laufend oder erledigt) — nur
+    /// Buchhaltung, wird aus dem View-Body heraus geschrieben.
+    @ObservationIgnored private var mediaLookupsRequested: Set<String> = []
+
     /// IDs von Attachments, die gerade heruntergeladen/geöffnet werden.
     private(set) var openingAttachments: Set<String> = []
     private(set) var isUploading = false
@@ -544,11 +552,43 @@ final class IssueDetailModel {
 
     // MARK: - Attachments
 
-    /// Attachment zu einem ADF-Media-Knoten (Zuordnung über den alt-Text =
-    /// Dateiname; die Media-UUID taucht in der REST-Antwort nicht auf).
-    func attachment(forMediaAlt alt: String?) -> AttachmentDTO? {
-        guard let alt, !alt.isEmpty else { return nil }
-        return attachments.first { $0.filename == alt }
+    /// Attachment zu einem ADF-Media-Knoten. Erst über den alt-Text
+    /// (= Dateiname), sonst über die Media-UUID. Die UUID steht in keiner
+    /// REST-Antwort und wird bei Bedarf einmalig je Anhang nachgeschlagen —
+    /// bis dahin kommt nil, danach aktualisiert sich die View von selbst.
+    func attachment(forMedia attrs: ADFAttrs?) -> AttachmentDTO? {
+        if let alt = attrs?.alt, !alt.isEmpty,
+           let match = attachments.first(where: { $0.filename == alt }) {
+            return match
+        }
+        guard let mediaId = attrs?.id, !mediaId.isEmpty else { return nil }
+        if let attachmentId = mediaAttachmentIds[mediaId] {
+            return attachments.first { $0.id == attachmentId }
+        }
+        resolveMediaIds()
+        return nil
+    }
+
+    /// Schlägt die Media-UUIDs aller noch nicht angefragten Anhänge nach
+    /// (ein HEAD-Request je Anhang, parallel).
+    private func resolveMediaIds() {
+        let pending = attachments.filter { !mediaLookupsRequested.contains($0.id) }
+        guard let client, !pending.isEmpty else { return }
+        pending.forEach { mediaLookupsRequested.insert($0.id) }
+        Task {
+            await withTaskGroup(of: (String, String?).self) { group in
+                for attachment in pending {
+                    group.addTask {
+                        (attachment.id, await client.mediaUUID(forAttachmentId: attachment.id))
+                    }
+                }
+                for await (attachmentId, mediaId) in group {
+                    if let mediaId {
+                        mediaAttachmentIds[mediaId] = attachmentId
+                    }
+                }
+            }
+        }
     }
 
     /// Thumbnail liefern bzw. Laden anstoßen (Ergebnis landet observable in
@@ -570,8 +610,36 @@ final class IssueDetailModel {
     }
 
     /// Lädt den Anhang in ein Temp-Verzeichnis und öffnet ihn mit der
-    /// Standard-App (Preview, QuickTime, …).
+    /// Standard-App (Vorschau, QuickTime, Numbers, …). Kennt macOS keine App
+    /// für den Dateityp, zeigt der Finder die Datei.
     func openAttachment(_ attachment: AttachmentDTO) {
+        withDownloadedAttachment(attachment) { file in
+            if !NSWorkspace.shared.open(file) {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        }
+    }
+
+    /// Lädt den Anhang in den Downloads-Ordner und zeigt ihn im Finder.
+    /// Eine gleichnamige Datei wird nicht überschrieben („name 2.pdf").
+    func saveAttachment(_ attachment: AttachmentDTO) {
+        withDownloadedAttachment(attachment) { [weak self] file in
+            let fm = FileManager.default
+            guard let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return }
+            let target = Self.uniqueURL(in: downloads, filename: Self.safeFilename(attachment.filename))
+            do {
+                try fm.copyItem(at: file, to: target)
+                NSWorkspace.shared.activateFileViewerSelecting([target])
+            } catch {
+                self?.actionError = "Anhang \(attachment.filename) konnte nicht gesichert werden."
+            }
+        }
+    }
+
+    /// Gemeinsamer Download-Weg: einmal pro Anhang in den Temp-Cache, danach
+    /// direkt aus dem Cache.
+    private func withDownloadedAttachment(_ attachment: AttachmentDTO,
+                                          then action: @escaping @MainActor (URL) -> Void) {
         guard let client, !openingAttachments.contains(attachment.id) else { return }
         openingAttachments.insert(attachment.id)
         Task {
@@ -579,17 +647,46 @@ final class IssueDetailModel {
             do {
                 let dir = FileManager.default.temporaryDirectory
                     .appendingPathComponent("iJIRA-Anhaenge", isDirectory: true)
+                    .appendingPathComponent(attachment.id, isDirectory: true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let file = dir.appendingPathComponent("\(attachment.id)-\(attachment.filename)")
+                // Eigener Ordner je Anhang: Die Datei behält ihren echten
+                // Namen (wichtig für „Sichern unter" in der Ziel-App).
+                let file = dir.appendingPathComponent(Self.safeFilename(attachment.filename))
                 if !FileManager.default.fileExists(atPath: file.path) {
                     let data = try await client.fetchData(from: attachment.content)
-                    try data.write(to: file)
+                    try data.write(to: file, options: .atomic)
                 }
-                NSWorkspace.shared.open(file)
+                action(file)
             } catch {
+                Log.app.error("Anhang \(attachment.id, privacy: .public) nicht geladen: \(error, privacy: .public)")
                 actionError = "Anhang \(attachment.filename) konnte nicht geladen werden."
             }
         }
+    }
+
+    /// Dateinamen aus Jira können „/" oder „:" enthalten — im Dateisystem
+    /// wären das Pfadtrenner.
+    private static func safeFilename(_ name: String) -> String {
+        let cleaned = name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "Anhang" : cleaned
+    }
+
+    /// `name.pdf`, sonst `name 2.pdf`, `name 3.pdf`, … — wie der Finder.
+    private static func uniqueURL(in directory: URL, filename: String) -> URL {
+        let fm = FileManager.default
+        var candidate = directory.appendingPathComponent(filename)
+        let base = (filename as NSString).deletingPathExtension
+        let ext = (filename as NSString).pathExtension
+        var counter = 2
+        while fm.fileExists(atPath: candidate.path) {
+            let name = ext.isEmpty ? "\(base) \(counter)" : "\(base) \(counter).\(ext)"
+            candidate = directory.appendingPathComponent(name)
+            counter += 1
+        }
+        return candidate
     }
 
     /// Dateien (Drag & Drop) als Anhänge hochladen.

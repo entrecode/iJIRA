@@ -49,6 +49,25 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         model.navigate(toTab: .review)
     }
 
+    // MARK: - Newsfeed (Glocke)
+
+    /// Newsfeed für die Glocke bereitstellen — erst möglich, wenn die
+    /// Sync-Engine existiert (nach `configure`).
+    func attachFeed(appState: AppState, store: NotificationStore, syncEngine: SyncEngine) {
+        model.feed = FeedContext(appState: appState, store: store, syncEngine: syncEngine)
+    }
+
+    /// Öffnet den Newsfeed hinter der Glocke, optional direkt mit der
+    /// Konversation eines Issues (Notification-Tap ohne Menüleisten-Symbol).
+    func showFeed(issueKey: String? = nil) {
+        guard let feed = model.feed else { return }
+        show()
+        if let issueKey {
+            feed.navigation.pendingIssueKey = issueKey
+        }
+        feed.isPresented = true
+    }
+
     // MARK: - Verlauf
 
     /// Zurück (Button, Verlaufsmenü, ⌘[, Maustaste). Mit `inNewWindow` und

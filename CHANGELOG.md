@@ -9,6 +9,39 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+### Neu
+
+- **Newsfeed im Hauptfenster:** Eine Glocke oben rechts im Hauptfenster öffnet
+  den Newsfeed, der bisher nur über das Menüleisten-Symbol erreichbar war; ein
+  Badge zeigt die ungelesenen Einträge. Unter Einstellungen → Allgemein lässt
+  sich wählen: Menüleisten-Symbol, Glocke im Hauptfenster oder beides. Ohne
+  Menüleisten-Symbol öffnet ein Klick auf eine Mitteilung den Newsfeed im
+  Hauptfenster.
+- **Anhänge herunterladen:** Rechtsklick auf einen Anhang bietet
+  „Herunterladen“; die Datei landet im Downloads-Ordner und wird im Finder
+  gezeigt.
+
+### Geändert
+
+- **Mentions und Anhänge im Editor:** Beim Schreiben erscheinen @-Erwähnungen
+  und hineingezogene Dateien wie im fertigen Kommentar, als „@Name“ bzw. mit
+  Büroklammer und Dateiname statt als Markdown-Syntax. Sie verhalten sich wie
+  ein Zeichen: Der Cursor springt über sie hinweg, ⌫ entfernt sie ganz.
+- **Mitwachsendes Eingabefeld:** Das Kommentarfeld (Issue-Ansicht und
+  Newsfeed) sowie die Beschreibungs-Editoren wachsen mit dem Text mit; erst
+  ab einer Höchsthöhe scrollen sie.
+- **Links mit Zeigehand:** Über Links in Beschreibungen, Kommentaren und dem
+  Newsfeed wird der Mauszeiger zur Hand. Links im Fließtext reagieren jetzt
+  auch, wenn sich die Maus beim Klicken leicht bewegt.
+
+### Behoben
+
+- **Dateianhänge in Kommentaren öffnen:** In Jira hochgeladene Dateien wie PDF
+  oder HTML, die im Kommentar ohne Dateinamen stehen, erschienen nur als nicht
+  klickbarer „Anhang“-Platzhalter. Sie werden jetzt dem richtigen Anhang
+  zugeordnet und lassen sich öffnen. Kennt macOS keine App für den Dateityp,
+  zeigt der Finder die Datei.
+
 ## [1.4.0] – 2026-11-04
 
 ### Neu

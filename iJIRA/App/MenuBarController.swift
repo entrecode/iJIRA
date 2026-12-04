@@ -38,6 +38,9 @@ final class MenuBarController: NSObject {
     private let popover = NSPopover()
     private let navigation = PopoverNavigation()
     private var resignActiveObserver: NSObjectProtocol?
+    private var placementObservation: NSKeyValueObservation?
+    /// Zuletzt angewandte Sichtbarkeit des Symbols (nil = noch nie).
+    private var appliedIconVisibility: Bool?
     private var spaceKeyMonitor: Any?
 
     init(appState: AppState, store: NotificationStore, syncEngine: SyncEngine) {
@@ -49,7 +52,33 @@ final class MenuBarController: NSObject {
         configureStatusItem()
         configurePopover()
         updateBadge(unread: store.unreadCount)
+        applyPlacement()
+        // Einstellung „Newsfeed über …" wirkt sofort, ohne Neustart. Bewusst
+        // nur dieser eine Schlüssel per KVO und nicht
+        // `UserDefaults.didChangeNotification`: `isVisible` schreibt selbst in
+        // die Defaults, noch bevor es den neuen Wert meldet — das löste den
+        // Beobachter erneut aus, Endlosrekursion bis zum Stack-Überlauf.
+        // Asynchron, damit das Umschalten nicht mitten im Schreiben der
+        // Einstellung (SwiftUI-Binding) passiert.
+        placementObservation = UserDefaults.standard.observe(\.newsfeedPlacement) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.applyPlacement()
+                }
+            }
+        }
         MenuBarController.shared = self
+    }
+
+    /// Menüleisten-Symbol je nach Einstellung ein- oder ausblenden. Vergleicht
+    /// mit dem eigenen Merker statt mit `statusItem.isVisible` — Letzteres
+    /// meldet den neuen Wert erst, nachdem der Setter fertig ist.
+    private func applyPlacement() {
+        let visible = NewsfeedPlacement.current.showsMenuBarIcon
+        guard visible != appliedIconVisibility else { return }
+        appliedIconVisibility = visible
+        if !visible { closePopover() }
+        statusItem.isVisible = visible
     }
 
     /// Menüleisten-Icon im Stil des App-Icons: drei gestaffelte Winkel
@@ -179,7 +208,8 @@ final class MenuBarController: NSObject {
     /// aktuellem `@Query`.
     private func makeContentViewController() -> NSViewController {
         let root = RootView(appState: appState, store: store, syncEngine: syncEngine,
-                            navigation: navigation)
+                            navigation: navigation, host: .menuBar,
+                            onClose: { [weak self] in self?.closePopover() })
             .modelContainer(store.container)
         return NSHostingController(rootView: root)
     }

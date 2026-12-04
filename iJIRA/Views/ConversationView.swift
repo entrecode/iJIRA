@@ -85,6 +85,7 @@ struct ConversationView: View {
                     }
                     .buttonStyle(.link)
                     .font(.caption)
+                    .linkCursor()
                 }
                 if let error = loadOlderError {
                     Text(error).font(.caption2).foregroundStyle(.orange)
@@ -127,11 +128,13 @@ struct ConversationView: View {
     private var replyBar: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                MarkdownTextEditor(text: $replyText,
-                                   controller: editorController,
-                                   onMentionQuery: { mentionQuery = $0 },
-                                   onFileDrop: { urls in Task { await uploadMedia(urls) } })
-                    .frame(height: 64)
+                // Wächst mit dem Text; das Popover ist fix hoch, daher knapp gedeckelt.
+                GrowingMarkdownEditor(text: $replyText,
+                                      controller: editorController,
+                                      onMentionQuery: { mentionQuery = $0 },
+                                      onFileDrop: { urls in Task { await uploadMedia(urls) } },
+                                      minHeight: 64,
+                                      maxHeight: 200)
                 if replyText.isEmpty {
                     Text("Antworten… (`code`, **fett**, *kursiv*, @Name, Bild hierher ziehen)")
                         .font(.body)
@@ -344,6 +347,7 @@ private struct MessageBubble: View {
                 HStack(spacing: 8) {
                     Button("Im Web öffnen") { open() }
                         .buttonStyle(.link)
+                        .linkCursor()
                     Button {
                         copyWithFeedback(notification.webURLString, into: $copiedLink)
                     } label: {
@@ -364,7 +368,11 @@ private struct MessageBubble: View {
 
     @ViewBuilder
     private var bodyText: some View {
-        if let rich = renderADF(notification.bodyADFJSON) {
+        if let node = decodeADF(notification.bodyADFJSON), node.containsLink {
+            // Mit Links: AppKit-Text (Zeigehand, verlässlicher Klick).
+            // 11 pt = `.subheadline` wie die übrigen Sprechblasen.
+            LinkTextView(text: ADFAttributedBuilder(size: 11).document(node))
+        } else if let rich = renderADF(notification.bodyADFJSON) {
             Text(rich)
         } else {
             Text(notification.bodyPreview.isEmpty ? "(kein Text)" : notification.bodyPreview)

@@ -25,7 +25,7 @@ extension ADFNode {
         case "mention":
             var piece = AttributedString(attrs?.text ?? "")
             piece.foregroundColor = .accentColor
-            piece.font = .body.weight(.semibold)
+            piece.inlinePresentationIntent = .stronglyEmphasized
             result += piece
         case "emoji":
             result += AttributedString(attrs?.text ?? attrs?.shortName ?? "")
@@ -34,7 +34,7 @@ extension ADFNode {
         case "codeBlock":
             let code = content?.map { $0.plainText() }.joined(separator: "\n") ?? ""
             var piece = AttributedString(code)
-            piece.font = .system(.body, design: .monospaced)
+            piece.inlinePresentationIntent = .code
             result += piece
             result += AttributedString("\n")
             skipContent = true
@@ -53,7 +53,7 @@ extension ADFNode {
                     cellText.removeSubrange(lastIndex..<cellText.endIndex)
                 }
                 if cell.type == "tableHeader" {
-                    cellText.font = .body.bold()
+                    cellText.inlinePresentationIntent = .stronglyEmphasized
                 }
                 result += cellText
             }
@@ -72,16 +72,20 @@ extension ADFNode {
         }
     }
 
+    /// Bold/kursiv/Code als Präsentations-Intent statt fester Schrift: so
+    /// erben sie die Schriftgröße der Umgebung (`.subheadline` in den
+    /// Sprechblasen) — wie die AppKit-Variante `ADFAttributedBuilder`.
     private func styledText(_ text: String) -> AttributedString {
         var piece = AttributedString(text)
+        var intent: InlinePresentationIntent = []
         for mark in marks ?? [] {
             switch mark.type {
             case "strong":
-                piece.font = .body.bold()
+                intent.insert(.stronglyEmphasized)
             case "em":
-                piece.font = .body.italic()
+                intent.insert(.emphasized)
             case "code":
-                piece.font = .system(.body, design: .monospaced)
+                intent.insert(.code)
             case "strike":
                 piece.strikethroughStyle = .single
             case "link":
@@ -94,17 +98,20 @@ extension ADFNode {
                 break
             }
         }
+        if !intent.isEmpty { piece.inlinePresentationIntent = intent }
         return piece
     }
 }
 
+/// Dekodiert gespeichertes Roh-ADF (JSON).
+func decodeADF(_ json: String?) -> ADFNode? {
+    guard let json, let data = json.data(using: .utf8) else { return nil }
+    return try? JSONDecoder().decode(ADFNode.self, from: data)
+}
+
 /// Dekodiert gespeichertes Roh-ADF (JSON) zu einer `AttributedString`.
 func renderADF(_ json: String?) -> AttributedString? {
-    guard let json,
-          let data = json.data(using: .utf8),
-          let node = try? JSONDecoder().decode(ADFNode.self, from: data) else {
-        return nil
-    }
+    guard let node = decodeADF(json) else { return nil }
     let text = node.attributedText()
     return text.characters.isEmpty ? nil : text
 }

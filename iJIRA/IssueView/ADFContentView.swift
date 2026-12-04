@@ -7,11 +7,13 @@ import SwiftUI
 /// `attributedText()`-Variante der Menüleiste.
 struct ADFContentView: View {
     let document: ADFNode
-    /// Media-alt-Text (Dateiname) → Attachment.
-    var resolveAttachment: (String?) -> AttachmentDTO? = { _ in nil }
+    /// Media-Knoten (alt-Text bzw. Media-UUID) → Attachment.
+    var resolveAttachment: (ADFAttrs?) -> AttachmentDTO? = { _ in nil }
     /// Thumbnail-Zugriff (löst asynchrones Laden aus, liefert Cache-Treffer).
     var thumbnail: (AttachmentDTO) -> NSImage? = { _ in nil }
     var onOpenAttachment: (AttachmentDTO) -> Void = { _ in }
+    /// „Herunterladen" im Kontextmenü (nil = kein Eintrag).
+    var onSaveAttachment: ((AttachmentDTO) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -226,7 +228,7 @@ struct ADFContentView: View {
 
     private func mediaView(_ node: ADFNode) -> AnyView {
         let alt = node.attrs?.alt
-        guard let attachment = resolveAttachment(alt) else {
+        guard let attachment = resolveAttachment(node.attrs) else {
             return AnyView(
                 Label(alt ?? "Anhang", systemImage: "paperclip")
                     .font(.callout)
@@ -238,7 +240,8 @@ struct ADFContentView: View {
         return AnyView(
             AttachmentTile(attachment: attachment,
                            image: thumbnail(attachment),
-                           onOpen: { onOpenAttachment(attachment) })
+                           onOpen: { onOpenAttachment(attachment) },
+                           onSave: onSaveAttachment.map { save in { save(attachment) } })
         )
     }
 
@@ -261,6 +264,11 @@ struct ADFContentView: View {
         let blocks: [AnyView] = lines.compactMap { line in
             if let link = soleLink(in: line) {
                 return AnyView(LinkChip(url: link.url, label: link.label))
+            }
+            // Links im Fließtext: AppKit-Text mit Zeigehand und verlässlichem
+            // Klick (siehe LinkTextView).
+            if line.contains(where: { $0.containsLink }) {
+                return AnyView(LinkTextView(text: ADFAttributedBuilder().inline(line)))
             }
             let text = inlineText(line)
             if text.characters.isEmpty { return nil }
@@ -567,11 +575,13 @@ extension Color {
 // MARK: - Attachment-Kachel
 
 /// Vorschau-Kachel eines Anhangs: Bild-Thumbnail, wenn verfügbar, sonst
-/// Datei-Chip. Klick lädt herunter und öffnet in der Standard-App.
+/// Datei-Chip. Klick lädt herunter und öffnet in der Standard-App; das
+/// Kontextmenü bietet zusätzlich „Herunterladen" (in den Downloads-Ordner).
 struct AttachmentTile: View {
     let attachment: AttachmentDTO
     let image: NSImage?
     let onOpen: () -> Void
+    var onSave: (() -> Void)? = nil
 
     var body: some View {
         Button(action: onOpen) {
@@ -601,14 +611,39 @@ struct AttachmentTile: View {
             }
         }
         .buttonStyle(.plain)
-        .help(attachment.filename)
+        .help(helpText)
+        .contextMenu {
+            Button("Öffnen", action: onOpen)
+            if let onSave {
+                Button("Herunterladen", action: onSave)
+            }
+        }
+    }
+
+    /// Dateiname, Größe und der Hinweis aufs Kontextmenü.
+    private var helpText: String {
+        var parts = [attachment.filename]
+        if let size = attachment.size {
+            parts.append(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+        }
+        let base = parts.joined(separator: " · ")
+        return onSave == nil ? base : "\(base)\nKlick öffnet, Rechtsklick → Herunterladen"
     }
 
     private var symbolName: String {
         if attachment.isVideo { return "film" }
         if attachment.isImage { return "photo" }
-        if attachment.mimeType == "application/pdf" { return "doc.richtext" }
-        return "paperclip"
+        guard let mime = attachment.mimeType else { return "doc" }
+        if mime == "application/pdf" { return "doc.richtext" }
+        if mime.hasPrefix("audio/") { return "waveform" }
+        if mime.hasPrefix("text/") || mime == "application/json" { return "doc.plaintext" }
+        if mime.contains("zip") || mime.contains("compressed") || mime.contains("tar") {
+            return "doc.zipper"
+        }
+        if mime.contains("spreadsheet") || mime.contains("excel") || mime == "text/csv" {
+            return "tablecells"
+        }
+        return "doc"
     }
 }
 
@@ -681,6 +716,7 @@ private struct LinkChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .linkCursor()
         .help(url.absoluteString)
     }
 }

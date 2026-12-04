@@ -59,7 +59,7 @@ struct ConnectionSettingsView: View {
             field(title: "API-Token") {
                 SecureField("API-Token", text: $appState.apiToken)
                     .textFieldStyle(.roundedBorder)
-                Link("API-Token erstellen …", destination: tokenURL).font(.caption)
+                Link("API-Token erstellen …", destination: tokenURL).font(.caption).linkCursor()
             }
 
             HStack {
@@ -137,6 +137,7 @@ struct HarvestSettingsView: View {
                     .textFieldStyle(.roundedBorder)
                 Link("Token + Account-ID erstellen …", destination: developersURL)
                     .font(.caption)
+                    .linkCursor()
             }
 
             HStack {
@@ -230,9 +231,23 @@ struct GeneralSettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchAtLoginError: String?
     @AppStorage("showWindowOnLaunch") private var showWindowOnLaunch = true
+    @AppStorage(NewsfeedPlacement.defaultsKey) private var newsfeedPlacement: NewsfeedPlacement = .menuBar
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Picker("Newsfeed öffnen über", selection: $newsfeedPlacement) {
+                ForEach(NewsfeedPlacement.allCases) { placement in
+                    Text(placement.title).tag(placement)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            Text("Der Newsfeed zeigt neue Kommentare, Zuweisungen und Mentions. Die Glocke sitzt oben rechts im Hauptfenster. Ohne Menüleisten-Symbol öffnet ein Klick auf eine Mitteilung den Newsfeed im Hauptfenster.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Divider().padding(.vertical, 4)
+
             Toggle("Bei Anmeldung starten", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, enable in
                     setLaunchAtLogin(enable)

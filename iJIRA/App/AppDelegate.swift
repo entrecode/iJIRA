@@ -59,10 +59,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         syncEngine = engine
         let controller = MenuBarController(appState: appState, store: store, syncEngine: engine)
         menuBarController = controller
+        // Derselbe Newsfeed hinter der Glocke im Hauptfenster.
+        MainWindowController.shared.attachFeed(appState: appState, store: store, syncEngine: engine)
 
-        // Badge folgt jeder Store-Mutation (Sync-Insert wie auch „gelesen").
+        // Badges folgen jeder Store-Mutation (Sync-Insert wie auch „gelesen").
         store.unreadDidChange = { [weak controller] count in
             controller?.updateBadge(unread: count)
+            MainWindowController.shared.model.feed?.unreadCount = count
         }
         
         // Notifications bei Gelesen-Markierung aus dem Notification Center entfernen.
@@ -70,13 +73,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: keys)
         }
 
-        // Tap auf die Sammel-Notification öffnet das Popover; Tap auf eine
-        // einzelne Notification direkt die zugehörige Konversation.
+        // Tap auf die Sammel-Notification öffnet den Newsfeed; Tap auf eine
+        // einzelne Notification direkt die zugehörige Konversation. Ohne
+        // Menüleisten-Symbol übernimmt die Glocke im Hauptfenster.
         pushPresenter.openPopover = { [weak controller] in
-            controller?.showPopover()
+            if NewsfeedPlacement.current.showsMenuBarIcon {
+                controller?.showPopover()
+            } else {
+                MainWindowController.shared.showFeed()
+            }
         }
         pushPresenter.openConversation = { [weak controller] issueKey in
-            controller?.showConversation(issueKey: issueKey)
+            if NewsfeedPlacement.current.showsMenuBarIcon {
+                controller?.showConversation(issueKey: issueKey)
+            } else {
+                MainWindowController.shared.showFeed(issueKey: issueKey)
+            }
         }
 
         // Hauptfenster öffnet → Popover schließen (kein Kampf um Key-Status).

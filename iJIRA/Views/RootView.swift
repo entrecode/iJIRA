@@ -4,10 +4,20 @@ import SwiftUI
 /// Einstellungen. Navigation wird bewusst manuell über `selectedIssue`
 /// gesteuert (vorhersehbarer als NavigationStack im Popover).
 struct RootView: View {
+    /// Wo der Feed angezeigt wird — im Hauptfenster entfallen „Hauptfenster
+    /// öffnen" und „Beenden".
+    enum Host {
+        case menuBar
+        case mainWindow
+    }
+
     @Bindable var appState: AppState
     let store: NotificationStore
     let syncEngine: SyncEngine
     @Bindable var navigation: PopoverNavigation
+    var host: Host = .menuBar
+    /// Schließt das umgebende Popover (Esc).
+    var onClose: () -> Void = {}
 
     @State private var selectedIssue: String?
 
@@ -22,9 +32,10 @@ struct RootView: View {
             footer
         }
         .frame(width: 380, height: 520)
-        // Popover ist .applicationDefined — Esc schließt es hier explizit.
+        // Das Menüleisten-Popover ist .applicationDefined — Esc schließt es
+        // hier explizit (bei der Glocke ebenso, der Einheitlichkeit halber).
         .onExitCommand {
-            MenuBarController.shared?.closePopover()
+            onClose()
         }
         // Navigations-Wunsch (Notification-Tap): Konversation direkt öffnen —
         // beim Aufbau UND wenn das Popover schon offen ist.
@@ -81,13 +92,15 @@ struct RootView: View {
                 ProgressView().controlSize(.small)
             }
             if selectedIssue == nil {
-                Button {
-                    MainWindowController.shared.show()
-                } label: {
-                    Image(systemName: "macwindow")
+                if host == .menuBar {
+                    Button {
+                        MainWindowController.shared.show()
+                    } label: {
+                        Image(systemName: "macwindow")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Hauptfenster öffnen")
                 }
-                .buttonStyle(.borderless)
-                .help("Hauptfenster öffnen")
 
                 Button {
                     SettingsWindowController.shared.show()
@@ -175,8 +188,10 @@ struct RootView: View {
                 .help(syncEngine.lastError ?? "Sync läuft normal")
             }
             Spacer()
-            Button("Beenden") { NSApp.terminate(nil) }
-                .controlSize(.small)
+            if host == .menuBar {
+                Button("Beenden") { NSApp.terminate(nil) }
+                    .controlSize(.small)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

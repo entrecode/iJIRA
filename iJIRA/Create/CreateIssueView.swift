@@ -65,10 +65,11 @@ struct CreateIssueView: View {
                 .focused($summaryFocused)
 
             ZStack(alignment: .topLeading) {
-                MarkdownTextEditor(text: $descriptionText,
-                                   controller: editorController,
-                                   onMentionQuery: { mentionQuery = $0 })
-                    .frame(height: 120)
+                GrowingMarkdownEditor(text: $descriptionText,
+                                      controller: editorController,
+                                      onMentionQuery: { mentionQuery = $0 },
+                                      minHeight: 120,
+                                      maxHeight: 360)
                     .background(Color(nsColor: .textBackgroundColor).opacity(0.5),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary, lineWidth: 1))

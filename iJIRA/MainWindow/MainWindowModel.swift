@@ -35,6 +35,9 @@ final class MainWindowModel {
     /// „Neues Issue"-Dialog (Sheet).
     var showCreateSheet = false
 
+    /// Newsfeed hinter der Glocke oben rechts (nil, bis die Sync-Engine steht).
+    var feed: FeedContext?
+
     private let appState: AppState
     private let directory: UserDirectory
     /// Reine Caches, bewusst nicht beobachtet: `issueModel(for:)` wird aus

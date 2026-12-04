@@ -984,9 +984,10 @@ struct IssueRichTextSection<Accessory: View>: View {
             if let document {
                 ADFContentView(
                     document: document,
-                    resolveAttachment: { model.attachment(forMediaAlt: $0) },
+                    resolveAttachment: { model.attachment(forMedia: $0) },
                     thumbnail: { model.thumbnail(for: $0) },
-                    onOpenAttachment: { model.openAttachment($0) })
+                    onOpenAttachment: { model.openAttachment($0) },
+                    onSaveAttachment: { model.saveAttachment($0) })
             } else {
                 Text(emptyText)
                     .font(.callout)
@@ -1008,10 +1009,11 @@ struct IssueRichTextSection<Accessory: View>: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 6) {
-            MarkdownTextEditor(text: $draft,
-                               controller: editorController,
-                               onMentionQuery: { mentionQuery = $0 })
-                .frame(minHeight: 140)
+            GrowingMarkdownEditor(text: $draft,
+                                  controller: editorController,
+                                  onMentionQuery: { mentionQuery = $0 },
+                                  minHeight: 140,
+                                  maxHeight: 600)
                 .background(Color(nsColor: .textBackgroundColor).opacity(0.5),
                             in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary, lineWidth: 1))
@@ -1114,7 +1116,8 @@ struct IssueAttachmentsSection: View {
                 ForEach(model.attachments) { attachment in
                     AttachmentTile(attachment: attachment,
                                    image: model.thumbnail(for: attachment),
-                                   onOpen: { model.openAttachment(attachment) })
+                                   onOpen: { model.openAttachment(attachment) },
+                                   onSave: { model.saveAttachment(attachment) })
                         .overlay(alignment: .topTrailing) {
                             if model.openingAttachments.contains(attachment.id) {
                                 ProgressView().controlSize(.small).padding(4)
@@ -1176,6 +1179,7 @@ private struct ChildRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .linkCursor()
         .help("\(issue.key) öffnen")
     }
 }
@@ -1227,6 +1231,7 @@ private struct LinkRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .linkCursor()
             Spacer(minLength: 0)
             if let status = other.issue.fields?.status {
                 StatusBadge(status: status)
@@ -1360,11 +1365,12 @@ struct IssueCommentsSection: View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
             ZStack(alignment: .topLeading) {
-                MarkdownTextEditor(text: draftBinding,
-                                   controller: editorController,
-                                   onMentionQuery: { mentionQuery = $0 },
-                                   onFileDrop: { urls in Task { await uploadDrop(urls) } })
-                    .frame(height: 76)
+                GrowingMarkdownEditor(text: draftBinding,
+                                      controller: editorController,
+                                      onMentionQuery: { mentionQuery = $0 },
+                                      onFileDrop: { urls in Task { await uploadDrop(urls) } },
+                                      minHeight: 76,
+                                      maxHeight: 420)
                 if model.isArchived {
                     Text("Archivierte Issues können nicht kommentiert werden.")
                         .font(.body)
@@ -1455,9 +1461,10 @@ private struct CommentRow: View {
                 if let body = comment.body {
                     ADFContentView(
                         document: body,
-                        resolveAttachment: { model.attachment(forMediaAlt: $0) },
+                        resolveAttachment: { model.attachment(forMedia: $0) },
                         thumbnail: { model.thumbnail(for: $0) },
-                        onOpenAttachment: { model.openAttachment($0) })
+                        onOpenAttachment: { model.openAttachment($0) },
+                        onSaveAttachment: { model.saveAttachment($0) })
                 }
             }
         }

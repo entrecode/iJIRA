@@ -12,6 +12,8 @@ struct MainWindowView: View {
     /// Klappzustände, egal ob man per Zurück, Umschalter oder ⌘1–3 wiederkommt.
     @State private var visitedTabs: Set<MainWindowModel.Tab> = []
 
+    @AppStorage(NewsfeedPlacement.defaultsKey) private var newsfeedPlacement: NewsfeedPlacement = .menuBar
+
     var body: some View {
         ZStack {
             WindowBackdrop().ignoresSafeArea()
@@ -77,6 +79,10 @@ struct MainWindowView: View {
             }
             .buttonStyle(.borderless)
             .help("Einstellungen (⌘,)")
+
+            if newsfeedPlacement.showsBell, let feed = model.feed {
+                FeedBellButton(feed: feed)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -135,6 +141,11 @@ struct MainWindowView: View {
         .onChange(of: model.tab, initial: true) { _, tab in
             visitedTabs.insert(tab)
         }
+        // Navigation im Fenster (z. B. Issue aus dem Feed geöffnet) schließt
+        // den Newsfeed — er läge sonst über dem neuen Inhalt.
+        .onChange(of: model.current) { _, _ in
+            model.feed?.isPresented = false
+        }
     }
 
     @ViewBuilder
@@ -162,6 +173,56 @@ struct MainWindowView: View {
                 .frame(width: 320)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Glocke oben rechts: öffnet den Newsfeed (dieselbe Oberfläche wie das
+/// Menüleisten-Popover) mit der Zahl ungelesener Einträge als Badge.
+private struct FeedBellButton: View {
+    @Bindable var feed: FeedContext
+
+    var body: some View {
+        Button {
+            feed.isPresented.toggle()
+        } label: {
+            Image(systemName: feed.unreadCount > 0 ? "bell.fill" : "bell")
+                .overlay(alignment: .topTrailing) {
+                    if feed.unreadCount > 0 {
+                        Text(feed.unreadCount > 99 ? "99+" : "\(feed.unreadCount)")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.red))
+                            .fixedSize()
+                            .offset(x: 9, y: -7)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+        .buttonStyle(.borderless)
+        // Platz für das überstehende Badge, damit es nicht am Rand klebt.
+        .padding(.trailing, feed.unreadCount > 0 ? 8 : 0)
+        .help(feed.unreadCount > 0
+              ? "Newsfeed – \(feed.unreadCount) ungelesen"
+              : "Newsfeed")
+        .popover(isPresented: $feed.isPresented, arrowEdge: .bottom) {
+            RootView(appState: feed.appState,
+                     store: feed.store,
+                     syncEngine: feed.syncEngine,
+                     navigation: feed.navigation,
+                     host: .mainWindow,
+                     onClose: { feed.isPresented = false })
+                .modelContainer(feed.store.container)
+        }
+        // Wie beim Menüleisten-Symbol: beim Öffnen frisch synchronisieren.
+        .onChange(of: feed.isPresented) { _, isOpen in
+            guard isOpen else { return }
+            Task {
+                await feed.appState.retryRestoreIfNeeded()
+                await feed.syncEngine.syncNow()
+            }
+        }
     }
 }
 

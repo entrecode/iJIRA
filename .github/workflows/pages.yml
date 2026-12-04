@@ -7,6 +7,10 @@
 # die Version, die auch Sparkle anbietet.
 #
 # Einmalig nötig: Repo-Einstellungen → Pages → Source „GitHub Actions".
+#
+# Die Umgebung github-pages nimmt Deployments nur von main an, ein Release-
+# Lauf steht aber auf dem Tag. Deshalb baut er nicht selbst, sondern startet
+# den Workflow auf main neu (workflow_dispatch geht auch mit GITHUB_TOKEN).
 name: Pages
 
 on:
@@ -30,13 +34,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  redispatch:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Auf main neu starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          # Beim Release-Event stünde sonst der Tag-Stand im Checkout.
-          ref: ${{ github.event.repository.default_branch }}
       - name: Neuestes Release eintragen
         env:
           GH_TOKEN: ${{ github.token }}

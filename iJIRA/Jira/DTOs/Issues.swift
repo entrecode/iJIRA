@@ -123,6 +123,12 @@ struct ADFNode: Codable, Sendable {
             out += attrs?.text ?? attrs?.shortName ?? ""
         case "hardBreak":
             out += "\n"
+        case "inlineCard", "blockCard", "embedCard":
+            // Ticket-Links als Key, andere Smart Links als Adresse — sonst
+            // stünde in Vorschau und Mitteilung eine Lücke.
+            if let url = attrs?.url {
+                out += url.range(of: "/browse/").map { String(url[$0.upperBound...].prefix { $0 != "?" && $0 != "#" }) } ?? url
+            }
         default:
             if let text { out += text }
         }

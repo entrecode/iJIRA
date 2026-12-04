@@ -19,6 +19,16 @@ enum JiraDate {
         return f
     }()
 
+    /// Zeitstempel im Format der Issue-API, in der Zeitzone der App
+    /// (Demo-Daten).
+    static func string(from date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = AppTime.timeZone
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+        return f.string(from: date)
+    }
+
     static func parse(_ string: String) -> Date? {
         formatter.date(from: string)
     }

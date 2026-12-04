@@ -305,8 +305,7 @@ final class BoardStore {
     // MARK: - Persistenz
 
     private var cacheDirectory: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iJIRA/boards", isDirectory: true)
+        let dir = AppPaths.supportDirectory.appendingPathComponent("boards", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

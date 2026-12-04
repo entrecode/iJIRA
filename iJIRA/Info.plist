@@ -36,7 +36,7 @@
 			<string>de.entrecode.iJIRA.issue</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>ijira</string>
+				<string>$(IJIRA_URL_SCHEME)</string>
 			</array>
 		</dict>
 	</array>

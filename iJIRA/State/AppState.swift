@@ -50,9 +50,9 @@ final class AppState {
     private let defaults = UserDefaults.standard
     private let keychain = KeychainStore(service: AppState.keychainService)
 
-    private static let keychainService = "de.entrecode.iJIRA"
-    private static let siteKey = "siteURL"
-    private static let emailKey = "email"
+    static let keychainService = "de.entrecode.iJIRA"
+    static let siteKey = "siteURL"
+    static let emailKey = "email"
     private static let signedOutKey = "signedOut"
 
     init() {

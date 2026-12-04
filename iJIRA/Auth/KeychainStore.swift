@@ -6,7 +6,16 @@ import Security
 struct KeychainStore {
     let service: String
 
+    /// Demo-Modus: Werte nur im Speicher — der echte Schlüsselbund (Jira- und
+    /// Harvest-Token) bleibt unberührt.
+    nonisolated(unsafe) static var demoValues: [String: String] = [:]
+    static func demoKey(service: String, account: String) -> String { service + "|" + account }
+
     func set(_ value: String, account: String) throws {
+        if DemoMode.isActive {
+            Self.demoValues[Self.demoKey(service: service, account: account)] = value
+            return
+        }
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -22,6 +31,7 @@ struct KeychainStore {
     }
 
     func get(account: String) -> String? {
+        if DemoMode.isActive { return Self.demoValues[Self.demoKey(service: service, account: account)] }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -41,6 +51,10 @@ struct KeychainStore {
     }
 
     func delete(account: String) throws {
+        if DemoMode.isActive {
+            Self.demoValues[Self.demoKey(service: service, account: account)] = nil
+            return
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

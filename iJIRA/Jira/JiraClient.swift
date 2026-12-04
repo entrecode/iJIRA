@@ -14,6 +14,7 @@ struct JiraClient: Sendable {
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 60
         config.waitsForConnectivity = false
+        DemoMode.configure(config)
         return URLSession(configuration: config)
     }()
 
@@ -25,6 +26,7 @@ struct JiraClient: Sendable {
         config.timeoutIntervalForRequest = 60
         config.timeoutIntervalForResource = 600
         config.waitsForConnectivity = false
+        DemoMode.configure(config)
         return URLSession(configuration: config)
     }()
 

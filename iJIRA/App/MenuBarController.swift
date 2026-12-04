@@ -159,6 +159,9 @@ final class MenuBarController: NSObject {
         // Esc (RootView.onExitCommand) und erneutem Klick aufs Statusicon.
         popover.behavior = .applicationDefined
         popover.contentSize = NSSize(width: 380, height: 520)
+        // Normalerweise nil (folgt der Menüleiste); im Demo-Modus das per
+        // -DemoAppearance gesetzte Erscheinungsbild.
+        popover.appearance = NSApp.appearance
         popover.contentViewController = makeContentViewController()
 
         resignActiveObserver = NotificationCenter.default.addObserver(
@@ -218,6 +221,13 @@ final class MenuBarController: NSObject {
     /// (Notification-Tap).
     func showConversation(issueKey: String) {
         navigation.pendingIssueKey = issueKey
+        if !popover.isShown {
+            openPopover()
+        }
+    }
+
+    /// Öffnet das Popover mit dem Newsfeed (Demo-Szenen für Screenshots).
+    func showFeed() {
         if !popover.isShown {
             openPopover()
         }

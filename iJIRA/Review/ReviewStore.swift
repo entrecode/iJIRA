@@ -634,8 +634,7 @@ final class ReviewStore {
     // MARK: - Persistenz
 
     private var cacheDirectory: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iJIRA/review", isDirectory: true)
+        let dir = AppPaths.supportDirectory.appendingPathComponent("review", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

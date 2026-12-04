@@ -31,6 +31,11 @@ struct TimeLogButton: View {
                 // reentranter showRelativeToRect: → AppKit-Crash.
                 .task { await model.refreshLoggedTime() }
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: DemoScenes.showTimeLog)) { _ in
+                showPopover = true
+            }
+            #endif
         }
     }
 
@@ -92,5 +97,7 @@ private struct TimeLogPopover: View {
         }
         .padding(14)
         .frame(width: 300)
+        // Projekt- und Aufgabennamen lädt sonst nur die Einstellungsansicht.
+        .task { await harvest.loadAssignmentsIfNeeded() }
     }
 }

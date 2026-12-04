@@ -53,11 +53,19 @@ Sichtbare Texte sind entweder Literale in SwiftUI-Views (`Text("…")`, `Button(
 
 Lokale Builds tragen die Fallback-Version aus der `project.yml`. Die echte Version bekommen erst Release-Builds — abgeleitet aus dem neuesten Git-Tag (Marketing-Version) und der Commit-Anzahl (Build-Nummer, sichtbar in Einstellungen und „Über iJIRA“).
 
+### Demo-Modus und Screenshots
+
+`scripts/screenshots.sh` erzeugt die Screenshots der Projektseite (`site/shots/`): die echte App mit erfundenen Daten, auf Englisch, dunkel, vor dem Neon-Hintergrund des App-Icons. Dafür baut das Skript eine Debug-Variante mit eigener Bundle-ID (`de.entrecode.iJIRA.demo`) und eigenem URL-Schema (`ijira-demo://`). Diese Variante beantwortet jede Anfrage an Jira und Harvest aus `iJIRA/Demo/DemoWorld.swift` (ein fiktives Team mit dem Projekt NOVA), geht nicht ins Netz, liest den Schlüsselbund nicht und nutzt einen eigenen Datenordner (`~/Library/Application Support/iJIRA Demo`). Die installierte App darf dabei weiterlaufen. Im Release-Build ist der Demo-Modus nicht enthalten.
+
+Einzelne Szenen neu aufnehmen: `scripts/screenshots.sh site/shots timelog review`. Zum Ausprobieren ohne Skript: die Demo-Variante wie im Skript bauen und mit `-DemoScene board|issue|review|feed|conversation|timelog` starten (`timelog` ist das Issue mit offenem Harvest-Popover). Das Terminal braucht Rechte für Bildschirmaufnahme und Bedienungshilfen; dazu `cwebp` und ImageMagick (`brew install webp imagemagick`).
+
 ## Releaseprozess
 
 Versionen folgen SemVer, Git-Tags **ohne** v-Präfix (`1.0.3`, nicht `v1.0.3`).
 
 **Während der Entwicklung:** Nennenswerte Änderungen in der [CHANGELOG.md](CHANGELOG.md) unter `## [Unreleased]` sammeln — das werden die Release-Notes.
+
+**Projektseite:** `site/` wird über `.github/workflows/pages.yml` auf GitHub Pages veröffentlicht (https://entrecode.github.io/iJIRA/). Pro Release unter „Recent releases“ in `site/index.html` einen kurzen englischen Eintrag mit `data-version` ergänzen; neue Funktionen auch im Text der Seite nachziehen. Version, Datum und Download-Link trägt `scripts/build-site.py` beim Deploy selbst ein, noch nicht veröffentlichte Einträge blendet es aus. Sieht die App anders aus, die Screenshots neu erzeugen (siehe „Demo-Modus und Screenshots“).
 
 **Release veröffentlichen:**
 

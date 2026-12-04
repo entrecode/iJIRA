@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// `applicationShouldTerminateAfterLastWindowClosed` implementiert, läuft sie
     /// nach dem Schließen des letzten Fensters weiter und synchronisiert weiter.
     static func main() {
+        DemoMode.prepare()
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.delegate = delegate
@@ -39,7 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Notification Center: Delegate, Actions, Berechtigung.
         UNUserNotificationCenter.current().delegate = pushPresenter
         pushPresenter.registerCategories()
-        pushPresenter.requestAuthorization()
+        if !DemoMode.isActive {
+            pushPresenter.requestAuthorization()
+        }
+        DemoMode.applyAppearance()
 
         // Harvest-Zeiterfassung (optional, Settings-Tab).
         HarvestState.configure()
@@ -59,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         syncEngine = engine
         let controller = MenuBarController(appState: appState, store: store, syncEngine: engine)
         menuBarController = controller
+        DemoScenes.start(menuBar: controller)
         // Derselbe Newsfeed hinter der Glocke im Hauptfenster.
         MainWindowController.shared.attachFeed(appState: appState, store: store, syncEngine: engine)
 

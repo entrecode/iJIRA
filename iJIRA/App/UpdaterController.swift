@@ -33,6 +33,7 @@ final class UpdaterController: NSObject, NSMenuItemValidation {
 
     private override init() {
         super.init()
+        guard !DemoMode.isActive else { return }
         guard Self.isConfigured else {
             Log.app.info("Sparkle: kein SUPublicEDKey — Auto-Update deaktiviert")
             return

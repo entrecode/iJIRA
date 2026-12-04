@@ -13,6 +13,7 @@ struct HarvestClient: Sendable {
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 60
         config.waitsForConnectivity = false
+        DemoMode.configure(config)
         return URLSession(configuration: config)
     }()
 

@@ -43,7 +43,7 @@ final class SyncEngine {
     private static let baseInterval: TimeInterval = 90
     private static let maxInterval: TimeInterval = 900 // 15 min
     private static let syncTimeout: TimeInterval = 300
-    private static let baselineKey = "didEstablishBaseline"
+    static let baselineKey = "didEstablishBaseline"
 
     /// Beim allerersten Sync (frische Installation/neuer Account) werden
     /// Backlog-Einträge nur still in die Timeline geschrieben — kein Push,

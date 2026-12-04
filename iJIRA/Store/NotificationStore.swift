@@ -54,11 +54,7 @@ final class NotificationStore {
 
     /// `~/Library/Application Support/iJIRA/iJIRA.store` — exklusiv für diese App.
     private static func storeURL() -> URL {
-        let fm = FileManager.default
-        let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("iJIRA", isDirectory: true)
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("iJIRA.store")
+        AppPaths.supportDirectory.appendingPathComponent("iJIRA.store")
     }
 
     // MARK: - Cursors

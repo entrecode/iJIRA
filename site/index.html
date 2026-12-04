@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iJIRA: Jira without the gray, as a native Mac app</title>
+<meta name="description" content="iJIRA is a native Mac app for Jira Cloud: notifications as a chat in your menu bar, replies in Markdown, issues, boards and sprint reviews in one window. Free, no server in between.">
+<link rel="canonical" href="https://entrecode.github.io/iJIRA/">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-256.png">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1020">
+<meta property="og:type" content="website">
+<meta property="og:title" content="iJIRA: Jira without the gray">
+<meta property="og:description" content="A native Mac app for Jira Cloud: notifications as a chat in your menu bar, issues, boards and sprint reviews. Free, no server in between.">
+<meta property="og:url" content="https://entrecode.github.io/iJIRA/">
+<meta property="og:image" content="https://entrecode.github.io/iJIRA/icon-256.png">
+<meta name="twitter:card" content="summary">
+<style>
+:root {
+  --navy: #0b1020;
+  --navy-2: #101a3a;
+  --text: #eef2ff;
+  --muted: #a9b4d6;
+  --cyan: #00e5ff;
+  --azure: #2e8cff;
+  --indigo: #5a6cff;
+  --glass: rgba(22, 32, 63, .55);
+  --glass-line: rgba(255, 255, 255, .1);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--navy); overflow-x: hidden; overflow-x: clip; }
+body {
+  margin: 0;
+  color: var(--text);
+  font: 17px/1.55 var(--sans);
+  background: linear-gradient(160deg, var(--navy-2), var(--navy) 55%);
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+a { color: var(--cyan); text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 6px; }
+img { display: block; max-width: 100%; height: auto; }
+figure { margin: 0; }
+.nowrap { white-space: nowrap; }
+code { font: .88em var(--mono); background: rgba(255, 255, 255, .08); padding: 1px 5px; border-radius: 5px; }
+
+/* Die drei Chevrons des App-Icons: als Marke im Hero und als Kante jedes Kapitels */
+.chevron { position: absolute; pointer-events: none; overflow: visible; }
+.chevron path, .chevron use { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.cyan { --c: var(--cyan); --glow: rgba(0, 229, 255, .22); }
+.azure { --c: var(--azure); --glow: rgba(46, 140, 255, .28); }
+.indigo { --c: var(--indigo); --glow: rgba(90, 108, 255, .3); }
+.chevron.single { stroke: var(--c); filter: drop-shadow(0 0 22px var(--c)) drop-shadow(0 0 60px var(--c)); }
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; position: relative; }
+
+/* Kopfzeile */
+.top { display: flex; align-items: center; gap: 12px; padding: 22px 0; position: relative; z-index: 1; }
+.top img { width: 36px; height: 36px; }
+.top .name { font: 700 20px/1 var(--display); letter-spacing: -.01em; }
+.top nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--text); }
+
+/* Hero */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 406px; gap: 56px; align-items: center; padding: 40px 0 120px; }
+.hero .mark { width: 500px; height: 500px; right: -40px; top: 30px; opacity: .85; }
+.hero .mark path { stroke-width: 70; }
+.hero .mark .m1 { stroke: var(--indigo); filter: drop-shadow(0 0 40px var(--indigo)); }
+.hero .mark .m2 { stroke: var(--azure); filter: drop-shadow(0 0 40px var(--azure)); }
+.hero .mark .m3 { stroke: var(--cyan); filter: drop-shadow(0 0 40px var(--cyan)); }
+.hero-text { position: relative; }
+h1 { font: 800 clamp(44px, 6.4vw, 76px)/1.02 var(--display); letter-spacing: -.035em; margin: 0 0 22px; }
+h1 .glow { color: var(--cyan); text-shadow: 0 0 28px rgba(0, 229, 255, .55); }
+.tagline { font: 700 clamp(22px, 2.5vw, 28px)/1.25 var(--display); letter-spacing: -.015em; margin: 0 0 18px; }
+.lead { font-size: 20px; color: var(--muted); max-width: 34em; margin: 0 0 32px; }
+.lead strong { color: var(--text); font-weight: 600; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.download {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 24px; border-radius: 14px;
+  background: var(--cyan); color: var(--navy); font-weight: 700; font-size: 18px; text-decoration: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .25) inset, 0 8px 40px rgba(0, 229, 255, .45);
+}
+.download:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset, 0 8px 56px rgba(0, 229, 255, .7); }
+.download svg { width: 20px; height: 20px; }
+.meta { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0; }
+.shot-pop { position: relative; justify-self: end; filter: drop-shadow(0 30px 60px rgba(0, 0, 0, .55)) drop-shadow(0 0 50px rgba(46, 140, 255, .3)); }
+
+/* Kapitel */
+.chapter { position: relative; padding: 110px 0; }
+/* Kapitel-Chevron als leuchtende Ecke oben rechts an den Screenshots */
+.framed { position: relative; }
+.framed > img, .framed > .windows-inner { position: relative; z-index: 1; }
+.bracket { width: 300px; height: 300px; top: -110px; right: -111px; z-index: 0; }
+.bracket use { stroke-width: 30; }
+.kicker { font: 600 14px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--c); text-shadow: 0 0 18px var(--c); margin: 0 0 14px; }
+h2 { font: 800 clamp(34px, 4.4vw, 52px)/1.06 var(--display); letter-spacing: -.03em; margin: 0 0 18px; }
+.chapter-text { max-width: 600px; position: relative; }
+.chapter-text p { color: var(--muted); margin: 0 0 14px; }
+.chapter-text p strong { color: var(--text); font-weight: 600; }
+.points { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+.points li { position: relative; padding-left: 26px; color: var(--muted); }
+.points li strong { color: var(--text); font-weight: 600; }
+.points li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 9px; height: 9px; border-top: 2.5px solid var(--c); border-right: 2.5px solid var(--c); transform: rotate(45deg); border-radius: 1px; filter: drop-shadow(0 0 4px var(--c)); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
+.pops { position: relative; height: 640px; }
+.pops img { position: absolute; z-index: 1; width: 380px; filter: drop-shadow(0 24px 50px rgba(0, 0, 0, .55)) drop-shadow(0 0 40px rgba(0, 229, 255, .2)); }
+.pops .p1 { left: 0; top: 0; }
+.pops .p2 { right: 0; top: 96px; }
+.window { border-radius: 14px; filter: drop-shadow(0 30px 70px rgba(0, 0, 0, .6)) drop-shadow(0 0 50px var(--glow)); }
+.windows { position: relative; margin-top: 56px; padding-bottom: 14%; }
+.windows .back { width: 74%; margin-left: auto; }
+.windows .front { position: absolute; left: 0; top: 18%; width: 74%; z-index: 2; }
+.review-shot { margin-top: 56px; }
+
+/* Harvest-Kasten: rechte obere Fensterecke, unten bündig mit dem Kasten */
+.harvest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 486px); gap: 32px; margin-top: 72px; overflow: hidden; border-color: rgba(90, 108, 255, .4); box-shadow: 0 0 60px var(--glow); }
+.harvest-text { padding: 38px 0 38px 40px; align-self: center; }
+.harvest h3 { font: 700 26px/1.2 var(--display); letter-spacing: -.02em; margin: 0 0 12px; }
+.harvest p:not(.kicker) { color: var(--muted); margin: 0 0 12px; }
+.harvest p strong { color: var(--text); font-weight: 600; }
+.harvest img { align-self: end; margin-top: 30px; -webkit-mask-image: linear-gradient(to right, transparent, #000 18%); mask-image: linear-gradient(to right, transparent, #000 18%); }
+
+/* Glasflächen */
+.glass { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 22px; backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
+.facts { position: relative; padding: 90px 0 40px; }
+.facts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.fact { padding: 22px 24px; }
+.fact h3 { font: 700 18px/1.3 var(--display); margin: 0 0 6px; }
+.fact p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.fact.wide { grid-column: span 2; }
+.fact.privacy { border-color: rgba(0, 229, 255, .35); box-shadow: 0 0 40px rgba(0, 229, 255, .08) inset; }
+.fact.limits { border-color: rgba(255, 176, 32, .35); }
+.fact.limits h3 { color: #ffc65c; }
+
+.start { padding: 50px 0 40px; }
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.steps li { counter-increment: step; padding: 22px 24px; color: var(--muted); font-size: 15.5px; }
+.steps li::before { content: counter(step); display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-bottom: 12px; border-radius: 50%; border: 2px solid var(--cyan); color: var(--cyan); font-weight: 700; box-shadow: 0 0 16px rgba(0, 229, 255, .35); }
+.steps strong { color: var(--text); font-weight: 600; }
+
+.releases { padding: 50px 0 30px; }
+.release-list { display: grid; gap: 10px; max-width: 820px; margin-top: 18px; }
+.release-list article { display: grid; grid-template-columns: 74px 1fr; gap: 16px; padding: 16px 20px; }
+.release-list .v { font: 700 16px/1.4 var(--mono); color: var(--cyan); }
+.release-list time { display: block; color: var(--muted); font-size: 13px; }
+.release-list p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.releases .meta { margin-top: 18px; }
+
+footer { padding: 70px 0 60px; color: var(--muted); font-size: 14px; }
+footer p { margin: 4px 0; }
+
+@media (max-width: 980px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding-bottom: 80px; }
+  .shot-pop { width: 100%; max-width: 406px; justify-self: center; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .pops { max-width: 640px; }
+  .harvest { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .harvest-text { padding: 32px 32px 0; }
+  .harvest img { justify-self: end; width: 100%; max-width: 486px; }
+  .facts-grid { grid-template-columns: 1fr 1fr; }
+  .steps { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 18px; }
+  .top nav { display: none; }
+  .hero { padding-top: 10px; gap: 40px; }
+  .hero .mark { width: 380px; height: 380px; right: -120px; top: auto; bottom: 150px; }
+  .lead { font-size: 18px; }
+  .chapter { padding: 70px 0; }
+  .bracket { width: 200px; height: 200px; top: -73px; right: -60px; }
+  .bracket use { stroke-width: 34; }
+  .pops { height: auto; display: grid; gap: 18px; max-width: 406px; }
+  .pops img { position: static; width: 100%; }
+  .windows { padding-bottom: 0; }
+  .windows .back, .windows .front { position: static; width: 100%; }
+  .windows .front { margin-top: 18px; }
+  .harvest-text { padding: 26px 22px 0; }
+  .facts-grid, .steps { grid-template-columns: 1fr; }
+  .fact.wide { grid-column: auto; }
+  .release-list article { grid-template-columns: 1fr; gap: 4px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: #16203f; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 400 400" overflow="visible"><path d="M60 110 H290 V340"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <img src="icon-256.png" width="36" height="36" alt="">
+    <span class="name">iJIRA</span>
+    <nav aria-label="Sections">
+      <a href="#newsfeed">Newsfeed</a>
+      <a href="#issues">Issues &amp; boards</a>
+      <a href="#review">Review &amp; Plan</a>
+      <a href="#start">Get started</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-h">
+      <svg class="chevron mark" viewBox="0 0 400 400" aria-hidden="true">
+        <path class="m1" d="M40 170 H200 V330"/>
+        <path class="m2" d="M95 115 H285 V305"/>
+        <path class="m3" d="M150 60 H370 V280"/>
+      </svg>
+      <div class="hero-text">
+        <h1 id="hero-h">Jira without<br>the <span class="glow">gray</span>.</h1>
+        <p class="tagline">Feels like a Mac app. <span class="nowrap">Because it is one.</span></p>
+        <p class="lead">iJIRA brings Jira Cloud to your Mac, built with SwiftUI and AppKit instead of a website in a frame. <strong>Your notifications arrive as a chat in the menu bar</strong>, you reply in Markdown, and issues, boards and sprint reviews live in one window.</p>
+        <div class="cta">
+          <a class="download" href="https://github.com/entrecode/iJIRA/releases/download/1.5.0/iJIRA-1.5.0.dmg" data-release="dmg">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3.5 15.5v1h13v-1"/></svg>
+            Download for Mac
+          </a>
+          <p class="meta">Version <span data-release="version">1.5.0</span>, released <time data-release="date" datetime="2026-12-04">Dec 4, 2026</time><br><span data-release="size">3.8 MB</span>, free, macOS 14 or later, Apple Silicon</p>
+        </div>
+      </div>
+      <img class="shot-pop" src="shots/feed.webp" width="406" height="546" alt="The iJIRA newsfeed in the Mac menu bar: new comments, a status change and an assignment, each with an unread count.">
+    </section>
+
+    <section class="chapter cyan" id="newsfeed" aria-labelledby="newsfeed-h">
+      <div class="split">
+        <div class="chapter-text">
+          <p class="kicker">Newsfeed</p>
+          <h2 id="newsfeed-h">Your Jira inbox, as a chat.</h2>
+          <p>Comments on your tickets, @-mentions, assignments and status changes land in the menu bar instead of your mailbox. <strong>Each ticket becomes a conversation</strong>, and you answer right there.</p>
+          <ul class="points">
+            <li><strong>Reply in Markdown:</strong> <code>code</code>, bold, lists, task lists, tables. iJIRA sends native Jira formatting.</li>
+            <li><strong>Mentions and keys turn into pills</strong> while you type; drag in images and files to attach them.</li>
+            <li><strong>macOS notifications</strong> and an unread badge, in the menu bar or behind a bell in the main window.</li>
+            <li><strong>Jira Service Management:</strong> internal note or reply to the customer, internal by default.</li>
+          </ul>
+        </div>
+        <div class="pops framed">
+          <svg class="chevron single bracket" viewBox="0 0 400 400" aria-hidden="true"><use href="#chev"/></svg>
+          <img class="p1" src="shots/feed.webp" width="406" height="546" loading="lazy" alt="Newsfeed with unread comments on several tickets.">
+          <img class="p2" src="shots/conversation.webp" width="406" height="546" loading="lazy" alt="Conversation about one ticket with mentions, a ticket link and a reply field.">
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter azure" id="issues" aria-labelledby="issues-h">
+      <div class="chapter-text">
+        <p class="kicker">Issues &amp; boards</p>
+        <h2 id="issues-h">Menus, not page loads.</h2>
+        <p>Status, assignee, parent, labels, fix version, team, components, sprint: <strong>every field is one click away</strong>, and your choice goes straight to Jira. No edit screen, no reload.</p>
+        <ul class="points">
+          <li><strong>Board and backlog</strong> for your boards; drag a card to another column to change its status.</li>
+          <li><strong>Search by key, link or text</strong>, back and forward like in a browser, <span class="nowrap">⌘-click</span> for a second window.</li>
+          <li><strong>Description and test plan in Markdown.</strong> Images, panels and tables that Markdown can't express stay where they are.</li>
+          <li><strong>New issue with <span class="nowrap">⌘N</span>:</strong> project, type, team and components come from the ticket you looked at last.</li>
+        </ul>
+      </div>
+      <div class="windows framed">
+        <svg class="chevron single bracket" viewBox="0 0 400 400" aria-hidden="true"><use href="#chev"/></svg>
+        <img class="window back azure" src="shots/board.webp" width="1280" height="820" loading="lazy" alt="Board with the columns To Do, In Progress, In Review and Done, and more open issues below.">
+        <img class="window front azure" src="shots/issue.webp" width="1280" height="820" loading="lazy" alt="Issue view with editable details, a description with acceptance criteria, an info panel and a test plan.">
+      </div>
+    </section>
+
+    <section class="chapter indigo" id="review" aria-labelledby="review-h">
+      <div class="chapter-text">
+        <p class="kicker">Review &amp; Plan</p>
+        <h2 id="review-h">The sprint review, prepared.</h2>
+        <p>Your sprint issues grouped by epic, <strong>sorted by the time you logged</strong> (from Jira worklogs, or from Harvest if you connect it), done and not done apart. Below: the next sprint and what isn't planned yet.</p>
+        <ul class="points">
+          <li><strong>“Done from”</strong> per board: choose the column from which issues count as done.</li>
+          <li><strong>Sub-tasks roll up</strong> into their story, stories into their epic.</li>
+        </ul>
+      </div>
+      <figure class="review-shot framed">
+        <svg class="chevron single bracket" viewBox="0 0 400 400" aria-hidden="true"><use href="#chev"/></svg>
+        <img class="window indigo" src="shots/review.webp" width="1280" height="820" loading="lazy" alt="Review and Plan: the current sprint grouped by the epics Offline mode, Checkout redesign and Push notifications, with logged hours per issue.">
+      </figure>
+      <div class="harvest glass" id="harvest">
+        <div class="harvest-text">
+          <p class="kicker">Harvest</p>
+          <h3>Log time without leaving the issue.</h3>
+          <p>If you track time in <a href="https://www.getharvest.com/">Harvest</a>, connect it in the settings with a personal access token. <strong>Every issue then shows the time you've logged on it</strong>, and two clicks book 15 minutes to 3 hours to the project and task you chose.</p>
+          <p>The entry carries the issue key and links back to Jira. Entries you create in Harvest itself count too, if they're on that project and mention the key. Review &amp; Plan sorts your sprint by these hours.</p>
+        </div>
+        <img src="shots/timelog.webp" width="486" height="376" loading="lazy" alt="Issue view with a clock showing 6:30 hours logged in Harvest, and the Log time popover with buttons from 0:15 to 3:00 for the project Nova App and the task Development.">
+      </div>
+    </section>
+
+    <section class="facts" aria-labelledby="facts-h">
+      <h2 id="facts-h">The details.</h2>
+      <div class="facts-grid">
+        <div class="fact glass privacy wide">
+          <h3>No server in between</h3>
+          <p>iJIRA talks directly to your Jira site and to the servers Jira links to for avatars and attachments. Your API token stays in the macOS Keychain. Apart from that, the app only contacts GitHub to check for updates, and Harvest if you connect it. No analytics, no tracking.</p>
+        </div>
+        <div class="fact glass">
+          <h3>Jira Cloud</h3>
+          <p>Any <span class="nowrap">*.atlassian.net</span> site, signed in with your email address and an API token.</p>
+        </div>
+        <div class="fact glass">
+          <h3>Six languages</h3>
+          <p>English, <span lang="de">Deutsch</span>, <span lang="es">Español</span>, <span lang="fr">Français</span>, <span lang="ja">日本語</span>, <span lang="pt-BR">Português (Brasil)</span>.</p>
+        </div>
+        <div class="fact glass">
+          <h3>Updates built in</h3>
+          <p>Notarized by Apple, signed updates through Sparkle, straight from the GitHub releases.</p>
+        </div>
+        <div class="fact glass">
+          <h3>Free</h3>
+          <p>No account, no subscription. The <a href="https://github.com/entrecode/iJIRA">source is on GitHub</a>.</p>
+        </div>
+        <div class="fact glass limits wide">
+          <h3>Not supported</h3>
+          <p>Jira Server and Data Center, Intel Macs, and reactions to comments (Jira's API doesn't offer them with API tokens). All languages except German were translated by machine and haven't been reviewed by native speakers yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="start" id="start" aria-labelledby="start-h">
+      <h2 id="start-h">Up and running in two minutes.</h2>
+      <ol class="steps">
+        <li class="glass"><strong><a href="https://github.com/entrecode/iJIRA/releases/download/1.5.0/iJIRA-1.5.0.dmg" data-release="dmg">Download iJIRA</a></strong>, open the disk image and drag iJIRA into Applications.</li>
+        <li class="glass"><strong>Create an API token</strong> at <a href="https://id.atlassian.com/manage-profile/security/api-tokens">id.atlassian.com</a>. Tokens expire after one year at most.</li>
+        <li class="glass"><strong>Start iJIRA</strong> and enter your site, email address and token. The name in front of <span class="nowrap">.atlassian.net</span> is enough.</li>
+        <li class="glass"><strong>Optional:</strong> connect <a href="#harvest">Harvest</a> in the settings to log time from the issue and see it in Review &amp; Plan.</li>
+      </ol>
+    </section>
+
+    <section class="releases" aria-labelledby="releases-h">
+      <h2 id="releases-h">Recent releases.</h2>
+      <div class="release-list">
+        <article class="glass" data-version="1.6.0">
+          <span class="v">1.6.0</span>
+          <div><time datetime="">not released yet</time>
+          <p>Six languages, setup in the main window, a Help menu. Internal notes and customer replies for Jira Service Management. Editing a description keeps images, panels, tables and macros in place.</p></div>
+        </article>
+        <article class="glass" data-version="1.5.0">
+          <span class="v">1.5.0</span>
+          <div><time datetime="2026-12-04">Dec 4, 2026</time>
+          <p>Newsfeed bell in the main window, attachment download. Mentions and files appear as pills while you type, and input fields grow with the text.</p></div>
+        </article>
+        <article class="glass" data-version="1.4.0">
+          <span class="v">1.4.0</span>
+          <div><time datetime="2026-11-04">Nov 4, 2026</time>
+          <p>Back button, scroll positions are kept, ⌘-click opens a new window, test plan field in the issue view, comment drafts survive.</p></div>
+        </article>
+      </div>
+      <p class="meta">All changes since 1.0.0 are in the <a href="https://github.com/entrecode/iJIRA/blob/main/CHANGELOG.md">changelog</a>. Found a problem or missing something? <a href="https://github.com/entrecode/iJIRA/issues/new?template=bug_report.yml">Report a problem</a> or <a href="https://github.com/entrecode/iJIRA/issues/new?template=feature_request.yml">suggest a feature</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>The screenshots show the real app with made-up demo data.</p>
+    <p>iJIRA is made by <a href="https://entrecode.de">entrecode</a>. It is not affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.</p>
+    <p>This page sets no cookies and loads nothing from other servers.</p>
+  </footer>
+</div>
+</body>
+</html>

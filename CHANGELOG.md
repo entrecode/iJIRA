@@ -64,6 +64,12 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
   eigene Farbe (bisher waren alle blau) und behalten beim Bearbeiten der
   Beschreibung ihren Typ.
 - **„Stand in 0 s“:** Frisch geladene Daten zeigen „gerade eben“.
+- **Ticket-Links in der Vorschau:** Im Newsfeed und in Mitteilungen fehlte an
+  der Stelle eines Smart Links der Text („erledigt in .“). Jetzt steht dort der
+  Key bzw. die Adresse.
+- **Harvest-Popover:** Unter den Zeit-Knöpfen standen Projekt und Aufgabe als
+  Nummern („Projekt 501 · Task 601“), solange die Einstellungen seit dem Start
+  nicht offen waren. Jetzt stehen dort die Namen.
 - **Projektliste:** Der Neues-Issue-Dialog lädt alle Projekte, nicht nur die
   ersten 200.
 - **Beschreibung bearbeiten verliert nichts mehr:** Bilder, Anhänge, Panels,

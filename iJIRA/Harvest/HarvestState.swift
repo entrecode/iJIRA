@@ -36,15 +36,16 @@ final class HarvestState {
         didSet { persistInt(taskId, key: Self.taskKey) }
     }
 
-    private let keychain = KeychainStore(service: "de.entrecode.iJIRA.harvest")
+    static let keychainService = "de.entrecode.iJIRA.harvest"
+    private let keychain = KeychainStore(service: HarvestState.keychainService)
     private let defaults = UserDefaults.standard
 
-    private static let tokenAccount = "token"
-    private static let accountKey = "harvestAccountId"
-    private static let userIdKey = "harvestUserId"
-    private static let userNameKey = "harvestUserName"
-    private static let projectKey = "harvestProjectId"
-    private static let taskKey = "harvestTaskId"
+    static let tokenAccount = "token"
+    static let accountKey = "harvestAccountId"
+    static let userIdKey = "harvestUserId"
+    static let userNameKey = "harvestUserName"
+    static let projectKey = "harvestProjectId"
+    static let taskKey = "harvestTaskId"
 
     private init() {
         accessToken = keychain.get(account: Self.tokenAccount) ?? ""

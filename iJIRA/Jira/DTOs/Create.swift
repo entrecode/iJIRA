@@ -6,6 +6,13 @@ struct ProjectSummaryDTO: Codable, Sendable, Identifiable {
     let id: String
     let key: String
     let name: String
+    /// "software", "business" oder "service_desk" (Jira Service Management).
+    var projectTypeKey: String? = nil
+}
+
+/// GET /rest/api/3/project/{key} — nur der Projekttyp.
+struct ProjectTypeDTO: Decodable, Sendable {
+    let projectTypeKey: String?
 }
 
 struct ProjectSearchResponse: Decodable, Sendable {
@@ -23,6 +30,23 @@ struct CreateMetaIssueType: Decodable, Sendable, Identifiable {
     let id: String
     let name: String
     let subtask: Bool?
+}
+
+/// GET /rest/api/3/issue/createmeta/{key}/issuetypes/{id} — die Felder der
+/// Anlege-Maske eines Issue-Typs.
+struct CreateMetaFieldsResponse: Decodable, Sendable {
+    let fields: [CreateMetaField]?
+    let results: [CreateMetaField]?
+    let total: Int?
+
+    var all: [CreateMetaField] { fields ?? results ?? [] }
+}
+
+struct CreateMetaField: Decodable, Sendable {
+    let fieldId: String
+    let name: String?
+    let required: Bool?
+    let hasDefaultValue: Bool?
 }
 
 // MARK: - Komponenten (GET /rest/api/3/project/{key}/components)

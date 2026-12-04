@@ -97,14 +97,35 @@ struct JiraClient: Sendable {
         return all
     }
 
+    /// `internalNote`: in Jira Service Management als interne Notiz senden.
+    /// Ohne die Markierung macht Jira jeden Kommentar dort öffentlich, der
+    /// Kunde bekommt ihn also zu sehen und per E-Mail.
     @discardableResult
-    func addComment(issueKey: String, adfBody: [String: Any]) async throws -> CommentDTO {
-        try await post("rest/api/3/issue/\(issueKey)/comment", json: adfBody, as: CommentDTO.self)
+    func addComment(issueKey: String, adfBody: [String: Any],
+                    internalNote: Bool = false) async throws -> CommentDTO {
+        var json = adfBody
+        if internalNote {
+            json["properties"] = [["key": "sd.public.comment", "value": ["internal": true]]]
+        }
+        return try await post("rest/api/3/issue/\(issueKey)/comment", json: json, as: CommentDTO.self)
     }
 
     // MARK: - Agile (Boards, Sprints, Board-Issues)
 
     private static let boardIssueFields = "summary,updated,status,priority,issuetype"
+
+    /// Blättert einen Agile-Issue-Endpoint durch (startAt/total), höchstens
+    /// `maxPages` Seiten à 100.
+    private func agileIssuePages(_ path: String, maxPages: Int = 5) async throws -> [BoardIssueDTO] {
+        var all: [BoardIssueDTO] = []
+        for _ in 0..<maxPages {
+            let page = try await get("\(path)&startAt=\(all.count)&maxResults=100",
+                                     as: BoardIssuesResponse.self)
+            all += page.issues
+            if page.issues.isEmpty || all.count >= (page.total ?? 0) { break }
+        }
+        return all
+    }
 
     /// Alle sichtbaren Boards (paginiert, alle Spaces).
     func allBoards() async throws -> [BoardDTO] {
@@ -170,17 +191,15 @@ struct JiraClient: Sendable {
     /// Meine Issues im Sprint (Scrum-Boards).
     func mySprintIssues(sprintId: Int) async throws -> [BoardIssueDTO] {
         let jql = encodeJQL("assignee = currentUser() ORDER BY rank")
-        return try await get(
-            "rest/agile/1.0/sprint/\(sprintId)/issue?jql=\(jql)&fields=\(Self.boardIssueFields)&maxResults=100",
-            as: BoardIssuesResponse.self).issues
+        return try await agileIssuePages(
+            "rest/agile/1.0/sprint/\(sprintId)/issue?jql=\(jql)&fields=\(Self.boardIssueFields)")
     }
 
     /// Meine Issues eines Kanban-Boards (kein Sprint; Done nur die letzten Tage).
     func myBoardIssues(boardId: Int) async throws -> [BoardIssueDTO] {
         let jql = encodeJQL("assignee = currentUser() AND (statusCategory != Done OR updated >= -7d) ORDER BY rank")
-        return try await get(
-            "rest/agile/1.0/board/\(boardId)/issue?jql=\(jql)&fields=\(Self.boardIssueFields)&maxResults=100",
-            as: BoardIssuesResponse.self).issues
+        return try await agileIssuePages(
+            "rest/agile/1.0/board/\(boardId)/issue?jql=\(jql)&fields=\(Self.boardIssueFields)")
     }
 
     /// Meine offenen Issues, die in keinem aktiven Sprint sind (Backlog-Liste
@@ -287,14 +306,23 @@ struct JiraClient: Sendable {
     // MARK: - Transitions (Statuswechsel)
 
     func transitions(issueKey: String) async throws -> [TransitionDTO] {
-        try await get("rest/api/3/issue/\(issueKey)/transitions",
+        try await get("rest/api/3/issue/\(issueKey)/transitions?expand=transitions.fields",
                       as: TransitionsResponse.self).transitions
     }
 
-    func applyTransition(issueKey: String, transitionId: String) async throws {
-        try await sendNoContent(method: "POST",
-                                path: "rest/api/3/issue/\(issueKey)/transitions",
-                                json: ["transition": ["id": transitionId]])
+    /// Führt den Übergang aus, mit den Feldern, die Jiras Maske vorbelegen
+    /// würde (Resolution). Lehnt Jira ab, weil die Maske Pflichtangaben
+    /// verlangt, sagt die Meldung, dass das nur in Jira geht.
+    func applyTransition(issueKey: String, transition: TransitionDTO) async throws {
+        var json: [String: Any] = ["transition": ["id": transition.id]]
+        if let fields = transition.prefilledFields { json["fields"] = fields }
+        do {
+            try await sendNoContent(method: "POST",
+                                    path: "rest/api/3/issue/\(issueKey)/transitions",
+                                    json: json)
+        } catch JiraError.api(let message) where transition.hasScreen == true {
+            throw JiraError.api(message: message + " — " + String(localized: "Dieser Statuswechsel verlangt in Jira weitere Angaben. Bitte dort ausführen."))
+        }
     }
 
     // MARK: - Issue anlegen
@@ -310,6 +338,24 @@ struct JiraClient: Sendable {
             if page.isLast != false || page.values.isEmpty { break }
         }
         return result
+    }
+
+    /// Felder der Anlege-Maske (paginiert, höchstens 3 Seiten à 100).
+    func createMetaFields(projectKey: String, issueTypeId: String) async throws -> [CreateMetaField] {
+        var result: [CreateMetaField] = []
+        for _ in 0..<3 {
+            let page = try await get(
+                "rest/api/3/issue/createmeta/\(projectKey)/issuetypes/\(issueTypeId)?startAt=\(result.count)&maxResults=100",
+                as: CreateMetaFieldsResponse.self)
+            result += page.all
+            if page.all.isEmpty || result.count >= (page.total ?? 0) { break }
+        }
+        return result
+    }
+
+    /// Projekttyp ("software", "business", "service_desk").
+    func projectTypeKey(projectKey: String) async throws -> String? {
+        try await get("rest/api/3/project/\(projectKey)", as: ProjectTypeDTO.self).projectTypeKey
     }
 
     func createMetaIssueTypes(projectKey: String) async throws -> [CreateMetaIssueType] {
@@ -376,10 +422,29 @@ struct JiraClient: Sendable {
     // MARK: - Personen
 
     /// Alle für ein Issue zuweisbaren Personen (fürs Assignee-Dropdown).
-    func assignableUsers(issueKey: String, maxResults: Int = 200) async throws -> [UserDTO] {
-        try await get("rest/api/3/user/assignable/search?issueKey=\(issueKey)&maxResults=\(maxResults)",
-                      as: [UserDTO].self)
+    func assignableUsers(issueKey: String, query: String? = nil,
+                         maxResults: Int = 200) async throws -> [UserDTO] {
+        var path = "rest/api/3/user/assignable/search?issueKey=\(issueKey)&maxResults=\(maxResults)"
+        if let query, let encoded = query.addingPercentEncoding(withAllowedCharacters: Self.queryValueAllowed) {
+            path += "&query=\(encoded)"
+        }
+        return try await get(path, as: [UserDTO].self)
     }
+
+    /// Personensuche auf dem Server — für Firmen, deren Verzeichnis nicht
+    /// komplett ins vorgeladene Verzeichnis passt.
+    func searchUsers(query: String, maxResults: Int = 20) async throws -> [UserDTO] {
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: Self.queryValueAllowed)
+        else { return [] }
+        return try await get("rest/api/3/user/search?query=\(encoded)&maxResults=\(maxResults)",
+                             as: [UserDTO].self)
+    }
+
+    private static let queryValueAllowed: CharacterSet = {
+        var set = CharacterSet.urlQueryAllowed
+        set.remove(charactersIn: "&=+?#")
+        return set
+    }()
 
     /// Alle Nutzer der Site — wird einmalig vorgeladen (kleines Team), damit
     /// Mentions/Zuweisungen ohne Server-Roundtrip vorgeschlagen werden können.

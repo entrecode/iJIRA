@@ -23,6 +23,13 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 - **„Fertig ab“ in Review & Plan:** Pro Board lässt sich wählen, ab welcher
   Spalte Issues als fertig zählen. Ohne Auswahl entscheidet Jiras
   Status-Kategorie „Erledigt“.
+- **Jira Service Management:** In Service-Projekten wählt man unter dem
+  Kommentarfeld „Intern“ oder „An Kunden“. Standard ist die interne Notiz –
+  bisher ging jede Antwort aus der App öffentlich an den Kunden. Interne und
+  auf eine Rolle oder Gruppe beschränkte Kommentare sind gekennzeichnet.
+- **Pflichtfelder beim Anlegen:** Verlangt Jira für einen Issue-Typ Felder,
+  die der Dialog nicht kennt, sagt er das und öffnet auf Wunsch Jiras eigene
+  Maske, vorbelegt mit Titel und Beschreibung.
 
 ### Geändert
 
@@ -42,6 +49,11 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
   Text.
 - **Fehlende Berechtigung:** Ein Issue, das es nicht gibt oder das man nicht
   sehen darf, meldet das jetzt so, statt nach der Site-URL zu fragen.
+- **Personensuche:** Findet die Suche beim Zuweisen oder Erwähnen kaum
+  jemanden, fragt sie Jira – für Firmen mit mehr Personen, als die App
+  vorlädt.
+- **Icons für Typ und Priorität** erkennen die Standard-Typen und
+  -Prioritäten auch, wenn Jira ihre Namen in eine andere Sprache übersetzt.
 
 ### Behoben
 
@@ -54,6 +66,25 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 - **„Stand in 0 s“:** Frisch geladene Daten zeigen „gerade eben“.
 - **Projektliste:** Der Neues-Issue-Dialog lädt alle Projekte, nicht nur die
   ersten 200.
+- **Beschreibung bearbeiten verliert nichts mehr:** Bilder, Anhänge, Panels,
+  Ausklappbereiche, Tabellen, Datum, Status, farbiger Text, Smart-Links und
+  Makros stehen im Editor als graue Pille an ihrer Stelle und kommen beim
+  Sichern unverändert zurück, statt ans Ende zu rücken oder wegzufallen.
+  Pillen lassen sich verschieben und löschen. Außerdem bleiben leere Absätze,
+  Leerzeilen, geschützte Leerzeichen, Spaltenbreiten, die Umbruch-Option von
+  Code-Blöcken sowie Keys und URLs, die in Jira reiner Text sind, erhalten.
+  Gilt auch für das Testplan-Feld.
+- **Datum in der Issue-Ansicht:** Datumsangaben in Beschreibung und
+  Kommentaren werden angezeigt (fehlten bisher).
+- **Statuswechsel nach „Erledigt“:** Hat der Übergang in Jira eine Maske mit
+  Resolution, setzt die App sie wie Jiras Dialog vor. Bisher landeten solche
+  Issues ohne Resolution in „Done“ und galten in Filtern weiter als offen.
+  Verlangt die Maske weitere Angaben, sagt die Meldung, dass das nur in Jira
+  geht.
+- **Neues Issue mit Team:** Das vorbelegte Team geht nur noch mit, wenn der
+  Issue-Typ ein Team-Feld hat – sonst lehnte Jira das ganze Issue ab.
+- **Boards mit mehr als 100 eigenen Issues** werden weitergeblättert statt
+  abgeschnitten.
 
 ## [1.5.0] – 2026-12-04
 

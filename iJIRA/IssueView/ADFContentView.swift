@@ -357,6 +357,13 @@ struct ADFContentView: View {
                 piece.backgroundColor = Color.accentColor.opacity(0.1)
                 result += piece
             }
+        case "date":
+            if let label = node.rawAttrs?["timestamp"]?.stringValue.flatMap(AppTime.adfDateLabel) {
+                var piece = AttributedString(label)
+                piece.font = .body.weight(.medium)
+                piece.backgroundColor = Color.secondary.opacity(0.12)
+                result += piece
+            }
         case "status":
             var piece = AttributedString(" \(node.attrs?.text ?? "?") ")
             piece.font = .callout.weight(.semibold)

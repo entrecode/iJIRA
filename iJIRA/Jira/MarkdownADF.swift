@@ -19,17 +19,160 @@ func markdownToADFBody(_ markdown: String, siteBaseURL: URL? = nil) -> [String: 
     ["body": markdownToADFDoc(markdown, siteBaseURL: siteBaseURL)]
 }
 
-/// Das nackte ADF-Dokument (für PUT description).
-func markdownToADFDoc(_ markdown: String, siteBaseURL: URL? = nil) -> [String: Any] {
+/// Das nackte ADF-Dokument (für PUT description). `kept` stammt aus
+/// `adfToMarkdown`: Pillen-Tokens werden wieder zu ihren Originalknoten,
+/// Tabellen bekommen Spaltenbreiten und Layout zurück.
+func markdownToADFDoc(_ markdown: String, siteBaseURL: URL? = nil,
+                      kept: KeptADF = KeptADF()) -> [String: Any] {
     let normalized = markdown
         .replacingOccurrences(of: "\r\n", with: "\n")
         .replacingOccurrences(of: "\r", with: "\n")
-    var blocks = parseBlocks(normalized, site: siteBaseURL)
+    var blocks = KeptContext.$current.withValue(KeptContext(kept: kept)) {
+        parseBlocks(normalized, site: siteBaseURL)
+    }
+    blocks = placeKeptBlocks(blocks)
+    restoreTableAttributes(&blocks, originals: kept.tables)
+    if !kept.codeBlocks.isEmpty {
+        var codeIndex = 0
+        blocks = blocks.map { restoreCodeBlockAttributes($0, originals: kept.codeBlocks, index: &codeIndex) }
+    }
     if blocks.isEmpty {
         blocks.append(["type": "paragraph",
                        "content": [["type": "text", "text": ""] as [String: Any]]])
     }
     return ["version": 1, "type": "doc", "content": blocks] as [String: Any]
+}
+
+// MARK: - Erhaltene Knoten (Pillen)
+
+/// Die erhaltenen Knoten während eines Parse-Laufs (der Inline-Parser liegt
+/// tief in der Aufrufkette, deshalb als Task-Local statt als Parameter).
+private final class KeptContext: @unchecked Sendable {
+    @TaskLocal static var current = KeptContext(kept: KeptADF())
+    let kept: KeptADF
+    init(kept: KeptADF) { self.kept = kept }
+}
+
+/// Inline-Knotentypen; alle anderen erhaltenen Knoten sind Blöcke.
+private let inlineNodeTypes: Set<String> = [
+    "text", "mention", "emoji", "hardBreak", "inlineCard", "status", "date",
+    "mediaInline", "placeholder", "inlineExtension",
+]
+
+/// Platzhalter im Inline-Inhalt für einen erhaltenen Block; `placeKeptBlocks`
+/// setzt den Block auf Dokumentebene ein.
+private let keptBlockMarker = "__ijiraKeptBlock"
+
+/// Originalknoten zu einem Pillen-Link (`ijira-keep:art/N`), als Inline-
+/// Knoten oder Block-Platzhalter. `nil`, wenn der Token zu keiner Pille
+/// dieser Bearbeitung gehört (z. B. kopiert) — dann bleibt die Beschriftung.
+private func keptNode(href: String) -> [String: Any]? {
+    guard href.hasPrefix(keptTokenScheme),
+          let slash = href.lastIndex(of: "/"),
+          let index = Int(href[href.index(after: slash)...]) else { return nil }
+    let nodes = KeptContext.current.kept.nodes
+    guard nodes.indices.contains(index) else { return nil }
+    let node = nodes[index]
+    if inlineNodeTypes.contains(node["type"] as? String ?? "") { return node }
+    return ["type": keptBlockMarker, "node": node]
+}
+
+/// Erhaltene Blöcke an ihren Platz: Steht der Platzhalter in einem Absatz
+/// auf oberster Ebene, wird der Absatz dort geteilt. Steht er tiefer (in
+/// einer Liste, Tabelle, Überschrift), wo der Block nicht erlaubt ist, folgt
+/// er direkt auf den umgebenden Block.
+private func placeKeptBlocks(_ blocks: [[String: Any]]) -> [[String: Any]] {
+    var result: [[String: Any]] = []
+    for block in blocks {
+        if block["type"] as? String == "paragraph", let inline = block["content"] as? [[String: Any]],
+           inline.contains(where: { $0["type"] as? String == keptBlockMarker }) {
+            var current: [[String: Any]] = []
+            func flushParagraph() {
+                while current.first?["type"] as? String == "hardBreak" { current.removeFirst() }
+                while current.last?["type"] as? String == "hardBreak" { current.removeLast() }
+                if !current.isEmpty { result.append(["type": "paragraph", "content": current]) }
+                current = []
+            }
+            for node in inline {
+                if node["type"] as? String == keptBlockMarker, let kept = node["node"] as? [String: Any] {
+                    flushParagraph()
+                    result.append(kept)
+                } else {
+                    current.append(node)
+                }
+            }
+            flushParagraph()
+        } else {
+            var hoisted: [[String: Any]] = []
+            result.append(removingKeptBlocks(block, into: &hoisted))
+            result += hoisted
+        }
+    }
+    return result
+}
+
+private func removingKeptBlocks(_ node: [String: Any], into hoisted: inout [[String: Any]]) -> [String: Any] {
+    guard let content = node["content"] as? [[String: Any]] else { return node }
+    var copy = node
+    var kept: [[String: Any]] = []
+    for child in content {
+        if child["type"] as? String == keptBlockMarker {
+            if let block = child["node"] as? [String: Any] { hoisted.append(block) }
+        } else {
+            kept.append(removingKeptBlocks(child, into: &hoisted))
+        }
+    }
+    copy["content"] = kept
+    return copy
+}
+
+/// Spaltenbreiten, Layout und Tabellen-Optionen der Original-Tabellen
+/// zurück an die gleich breiten Tabellen in derselben Reihenfolge.
+private func restoreTableAttributes(_ blocks: inout [[String: Any]], originals: [[String: Any]]) {
+    var tableIndex = 0
+    for index in blocks.indices where blocks[index]["type"] as? String == "table" {
+        defer { tableIndex += 1 }
+        guard originals.indices.contains(tableIndex) else { return }
+        let original = originals[tableIndex]
+        guard var rows = blocks[index]["content"] as? [[String: Any]],
+              let originalRows = original["content"] as? [[String: Any]],
+              let originalCells = originalRows.first?["content"] as? [[String: Any]],
+              let columns = (rows.first?["content"] as? [[String: Any]])?.count,
+              columns == originalCells.count else { continue }
+        blocks[index]["attrs"] = original["attrs"]
+        let widths = originalCells.map { ($0["attrs"] as? [String: Any])?["colwidth"] }
+        for r in rows.indices {
+            guard var cells = rows[r]["content"] as? [[String: Any]] else { continue }
+            for c in cells.indices where c < widths.count {
+                guard let width = widths[c] else { continue }
+                var attrs = cells[c]["attrs"] as? [String: Any] ?? [:]
+                attrs["colwidth"] = width
+                cells[c]["attrs"] = attrs
+            }
+            rows[r]["content"] = cells
+        }
+        blocks[index]["content"] = rows
+    }
+}
+
+/// Attribute der Original-Code-Blöcke (z. B. `wrap`) zurück an die
+/// Code-Blöcke in derselben Reihenfolge; die Sprache bestimmt der Text.
+private func restoreCodeBlockAttributes(_ node: [String: Any], originals: [[String: Any]],
+                                        index: inout Int) -> [String: Any] {
+    var copy = node
+    if node["type"] as? String == "codeBlock" {
+        defer { index += 1 }
+        guard originals.indices.contains(index) else { return node }
+        var attrs = originals[index]
+        let language = (node["attrs"] as? [String: Any])?["language"]
+        attrs["language"] = language
+        copy["attrs"] = attrs.isEmpty ? nil : attrs
+        return copy
+    }
+    if let content = node["content"] as? [[String: Any]] {
+        copy["content"] = content.map { restoreCodeBlockAttributes($0, originals: originals, index: &index) }
+    }
+    return copy
 }
 
 // MARK: - Block parsing
@@ -58,11 +201,11 @@ private func parseBlocks(_ text: String, site: URL?) -> [[String: Any]] {
 
         } else if let heading = headingLevel(line) {
             lines.removeFirst()
-            result.append([
-                "type": "heading",
-                "attrs": ["level": heading.level] as [String: Any],
-                "content": parseInline(heading.text, site: site),
-            ])
+            var block: [String: Any] = ["type": "heading",
+                                        "attrs": ["level": heading.level] as [String: Any]]
+            let inline = parseInline(heading.text, site: site)
+            if !inline.isEmpty { block["content"] = inline }
+            result.append(block)
 
         } else if isRule(line) {
             lines.removeFirst()
@@ -158,6 +301,8 @@ private func headingLevel(_ line: String) -> (level: Int, text: String)? {
     let trimmed = line.trimmingCharacters(in: .whitespaces)
     guard trimmed.hasPrefix("#") else { return nil }
     let hashes = trimmed.prefix(while: { $0 == "#" })
+    // Nur Rauten = leere Überschrift (wie CommonMark).
+    if hashes.count <= 6, trimmed.count == hashes.count { return (hashes.count, "") }
     guard hashes.count <= 6, trimmed.dropFirst(hashes.count).hasPrefix(" ") else { return nil }
     var text = trimmed.dropFirst(hashes.count).trimmingCharacters(in: .whitespaces)
     // Optionale schließende Rauten: "## Titel ##"
@@ -505,7 +650,10 @@ private struct InlineParser {
 
         func flush() {
             guard !plain.isEmpty else { return }
-            nodes.append(textNode(plain, marks: marks))
+            // Nur Word Joiner (Leerzeile aus `adfToMarkdown`) → kein Textknoten.
+            if plain.contains(where: { $0 != plainTextGuard }) {
+                nodes.append(textNode(plain, marks: marks))
+            }
             plain = ""
         }
 
@@ -596,7 +744,15 @@ private struct InlineParser {
                 let open = ch == "!" ? i + 1 : i
                 if let link = markdownLink(openBracket: open, end: end) {
                     flush()
-                    if ch == "!" {
+                    if ch == "[", link.href.hasPrefix(keptTokenScheme) {
+                        // Pille: Originalknoten statt Link.
+                        if let node = keptNode(href: link.href) {
+                            nodes.append(node)
+                        } else {
+                            plain = String(chars[link.label])
+                            flush()
+                        }
+                    } else if ch == "!" {
                         let alt = String(chars[link.label])
                         nodes.append(linkOrCard(link.href, label: alt.isEmpty ? nil : alt, marks: marks))
                     } else {
@@ -660,6 +816,8 @@ private struct InlineParser {
     // MARK: Hilfen
 
     private func textNode(_ text: String, marks: [[String: Any]]) -> [String: Any] {
+        // Word Joiner aus `adfToMarkdown` (hält Keys/URLs als Text) entfernen.
+        let text = text.replacingOccurrences(of: String(plainTextGuard), with: "")
         var node: [String: Any] = ["type": "text", "text": text]
         if !marks.isEmpty { node["marks"] = marks }
         return node
@@ -727,7 +885,8 @@ private struct InlineParser {
         var target = String(chars[(close + 2)..<closeParen]).trimmingCharacters(in: .whitespaces)
         if let space = target.firstIndex(of: " ") { target = String(target[..<space]) }
         if target.hasPrefix("<"), target.hasSuffix(">") { target = String(target.dropFirst().dropLast()) }
-        guard target.hasPrefix("http://") || target.hasPrefix("https://") || target.hasPrefix("mailto:") else {
+        guard target.hasPrefix("http://") || target.hasPrefix("https://") || target.hasPrefix("mailto:")
+                || target.hasPrefix(keptTokenScheme) else {
             return nil
         }
         return (openBracket + 1..<close, target, closeParen + 1)

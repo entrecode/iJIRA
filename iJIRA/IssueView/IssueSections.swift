@@ -129,7 +129,7 @@ struct IssueMetaSection: View {
             showIssueTypePicker = true
         } label: {
             HStack(spacing: 5) {
-                IssueTypeIcon(typeName: detail.fields.issuetype?.name)
+                IssueTypeIcon(type: detail.fields.issuetype)
                 Text(detail.fields.issuetype?.name ?? "—").font(.callout)
                 Spacer(minLength: 4)
                 editChevron
@@ -362,7 +362,8 @@ struct IssueMetaSection: View {
                 users: model.assignableUsers.isEmpty ? model.directory.users : model.assignableUsers,
                 allowUnassign: true,
                 currentAccountId: detail.fields.assignee?.accountId,
-                myAccountId: model.myAccountId
+                myAccountId: model.myAccountId,
+                search: { await model.searchAssignableUsers($0) }
             ) { user in
                 showAssigneePicker = false
                 Task { await model.setAssignee(user) }
@@ -726,15 +727,24 @@ struct PersonPickerView: View {
     let allowUnassign: Bool
     var currentAccountId: String?
     var myAccountId: String?
+    /// Server-Suche, wenn die mitgegebene Liste kaum Treffer hat (große
+    /// Firmen: Jira liefert nicht alle zuweisbaren Personen auf einmal).
+    var search: ((String) async -> [UserDTO])? = nil
     let onSelect: (UserDTO?) -> Void
 
     @State private var query = ""
+    @State private var found: [UserDTO] = []
     @FocusState private var focused: Bool
 
     private var filtered: [UserDTO] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return users }
-        return users.filter { ($0.displayName ?? "").lowercased().contains(q) }
+        let local = users.filter { ($0.displayName ?? "").lowercased().contains(q) }
+        let localIds = Set(local.map(\.accountId))
+        let remote = found.filter {
+            !localIds.contains($0.accountId) && ($0.displayName ?? "").lowercased().contains(q)
+        }
+        return local + remote
     }
 
     var body: some View {
@@ -783,6 +793,15 @@ struct PersonPickerView: View {
         }
         .frame(width: 260, height: 320)
         .focusOnPopoverDidShow($focused)
+        .task(id: query) {
+            let q = query.trimmingCharacters(in: .whitespaces)
+            guard let search, q.count >= 2, filtered.count < 5 else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let results = await search(q)
+            let known = Set(found.map(\.accountId))
+            found += results.filter { !known.contains($0.accountId) }
+        }
     }
 
     private func row(icon: String, text: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -901,8 +920,8 @@ struct IssueDescriptionSection: View {
             systemImage: "text.alignleft",
             document: detail.fields.description,
             emptyText: "Keine Beschreibung",
-            save: { markdown, preserved in
-                await model.saveDescription(markdown: markdown, preservedNodes: preserved)
+            save: { markdown, kept in
+                await model.saveDescription(markdown: markdown, kept: kept)
             }
         ) {
             if let onAddTestPlan, let field = model.testPlanField {
@@ -934,8 +953,8 @@ struct IssueTestPlanSection: View {
             emptyText: "Kein Testplan",
             startsEditing: startsEditing,
             onEditingEnded: onEditingEnded,
-            save: { markdown, preserved in
-                await model.saveTestPlan(markdown: markdown, preservedNodes: preserved)
+            save: { markdown, kept in
+                await model.saveTestPlan(markdown: markdown, kept: kept)
             }
         ) {
             EmptyView()
@@ -944,8 +963,8 @@ struct IssueTestPlanSection: View {
 }
 
 /// Karte für ein Rich-Text-Feld (ADF): Anzeige mit Bildern/Anhängen, Bearbeiten
-/// als Markdown mit Mentions. Was Markdown nicht abbilden kann, bleibt
-/// erhalten und rückt beim Speichern ans Ende.
+/// als Markdown mit Mentions. Was Markdown nicht abbilden kann, steht als
+/// graue Pille im Text und bleibt beim Speichern unverändert an seiner Stelle.
 struct IssueRichTextSection<Accessory: View>: View {
     @Bindable var model: IssueDetailModel
     let title: String
@@ -954,14 +973,13 @@ struct IssueRichTextSection<Accessory: View>: View {
     let emptyText: LocalizedStringKey
     var startsEditing = false
     var onEditingEnded: (() -> Void)? = nil
-    let save: (String, [[String: Any]]) async -> Bool
+    let save: (String, KeptADF) async -> Bool
     /// Zusätzliche Knöpfe neben „Bearbeiten".
     @ViewBuilder var accessory: Accessory
 
     @State private var isEditing = false
     @State private var draft = ""
-    @State private var preservedNodes: [[String: Any]] = []
-    @State private var preservedSummary: String?
+    @State private var kept = KeptADF()
     @State private var isSaving = false
     @State private var mentionQuery: String?
     @State private var editorController = MarkdownEditorController()
@@ -1021,9 +1039,9 @@ struct IssueRichTextSection<Accessory: View>: View {
             MentionSuggestionsRow(directory: model.directory,
                                   query: mentionQuery,
                                   controller: editorController)
-            if let preservedSummary {
-                Label("Bleibt erhalten, rückt ans Ende: \(preservedSummary)",
-                      systemImage: "paperclip")
+            if !kept.nodes.isEmpty {
+                Label("Graue Elemente bleiben unverändert erhalten. Verschieben und Löschen geht hier, ändern nur in Jira.",
+                      systemImage: "puzzlepiece")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -1049,8 +1067,7 @@ struct IssueRichTextSection<Accessory: View>: View {
     private func startEditing() {
         let conversion = model.markdownConversion(of: document)
         draft = conversion.markdown
-        preservedNodes = conversion.preservedNodes
-        preservedSummary = conversion.preservedSummary
+        kept = conversion.kept
         isEditing = true
     }
 
@@ -1062,7 +1079,7 @@ struct IssueRichTextSection<Accessory: View>: View {
     private func commit() async {
         isSaving = true
         defer { isSaving = false }
-        if await save(draft, preservedNodes) {
+        if await save(draft, kept) {
             endEditing()
         }
     }
@@ -1078,6 +1095,17 @@ struct MentionSuggestionsRow: View {
     let controller: MarkdownEditorController
 
     var body: some View {
+        suggestions
+            .task(id: query) {
+                guard let query, !query.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                await directory.lookUp(query)
+            }
+    }
+
+    @ViewBuilder
+    private var suggestions: some View {
         if let query {
             let matches = directory.matching(query).prefix(5)
             if !matches.isEmpty {
@@ -1160,7 +1188,7 @@ private struct ChildRow: View {
             IssueWindowManager.shared.open(issueKey: issue.key)
         } label: {
             HStack(spacing: 8) {
-                IssueTypeIcon(typeName: issue.fields.issuetype?.name)
+                IssueTypeIcon(type: issue.fields.issuetype)
                 Text(issue.key)
                     .font(.system(.callout, design: .monospaced).weight(.medium))
                     .foregroundStyle(.tint)
@@ -1343,6 +1371,8 @@ struct IssueCommentsSection: View {
     @State private var isSending = false
     @State private var mentionQuery: String?
     @State private var editorController = MarkdownEditorController()
+    @State private var isServiceDesk = false
+    @State private var internalNote = true
 
     var body: some View {
         SectionCard(title: String(localized: "Kommentare (\(model.comments.count))"), systemImage: "text.bubble") {
@@ -1359,6 +1389,10 @@ struct IssueCommentsSection: View {
                     .disabled(model.isArchived)
                     .opacity(model.isArchived ? 0.5 : 1)
             }
+        }
+        .task(id: model.issueKey) {
+            internalNote = true
+            isServiceDesk = await model.isServiceDesk()
         }
     }
 
@@ -1392,6 +1426,9 @@ struct IssueCommentsSection: View {
                                   query: mentionQuery,
                                   controller: editorController)
             HStack {
+                if isServiceDesk {
+                    CommentAudiencePicker(internalNote: $internalNote)
+                }
                 Spacer()
                 if model.isUploading {
                     ProgressView().controlSize(.small)
@@ -1419,7 +1456,7 @@ struct IssueCommentsSection: View {
         guard !text.isEmpty else { return }
         isSending = true
         defer { isSending = false }
-        if await model.addComment(markdown: text) {
+        if await model.addComment(markdown: text, internalNote: isServiceDesk && internalNote) {
             draft = ""
         }
     }
@@ -1445,6 +1482,7 @@ private struct CommentRow: View {
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }
+                    CommentVisibilityBadge(comment: comment)
                     // Erscheint beim Überfahren der Zeile. Nur ausgeblendet
                     // statt entfernt, damit die Kopfzeile nicht springt —
                     // klickbar ist er ohnehin nur, wenn die Maus hier ist.

@@ -214,7 +214,7 @@ private struct BacklogRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            IssueTypeIcon(typeName: issue.fields.issuetype?.name)
+            IssueTypeIcon(type: issue.fields.issuetype)
             CopyableKeyLabel(key: issue.key)
                 .frame(minWidth: 92, alignment: .leading)
             Text(issue.fields.summary)

@@ -50,9 +50,18 @@ final class CreateIssueService {
     /// Startwerte für den Dialog (Anforderung: zuletzt angelegt > zuletzt angesehen).
     var startDefaults: Defaults { lastCreated ?? lastViewed ?? Defaults() }
 
+    /// Was die Anlege-Maske eines Issue-Typs in Jira enthält.
+    struct FieldInfo: Equatable {
+        /// Felder der Maske (Jira lehnt Felder außerhalb der Maske ab).
+        var fieldIds: Set<String>
+        /// Pflichtfelder ohne Standardwert, die der Dialog nicht abfragt.
+        var missingRequired: [String]
+    }
+
     private let appState: AppState
     private var issueTypesCache: [String: [CreateMetaIssueType]] = [:]
     private var componentsCache: [String: [ProjectComponentDTO]] = [:]
+    private var fieldInfoCache: [String: FieldInfo] = [:]
 
     private static let lastCreatedKey = "createDefaults.lastCreated"
     private static let lastViewedKey = "createDefaults.lastViewed"
@@ -70,7 +79,7 @@ final class CreateIssueService {
         guard let client = appState.currentClient() else { return }
         if projects.isEmpty {
             projects = (try? await client.visibleProjects()) ?? []
-            KnownProjects.update(projects.map(\.key))
+            KnownProjects.update(projects)
         }
         if teamFieldId == nil || sprintFieldId == nil {
             let fields = await JiraFieldCatalog.shared.allFields(client: client)
@@ -110,6 +119,53 @@ final class CreateIssueService {
         let components = (try? await client.projectComponents(projectKey: projectKey)) ?? []
         componentsCache[projectKey] = components
         return components
+    }
+
+    /// Felder, die der Dialog selbst setzt (oder Jira von allein füllt).
+    private var dialogFieldIds: Set<String> {
+        var ids: Set<String> = ["summary", "project", "issuetype", "description",
+                                "components", "reporter"]
+        if let teamFieldId { ids.insert(teamFieldId) }
+        return ids
+    }
+
+    /// Maske des Issue-Typs; `nil`, wenn Jira sie nicht liefert (dann gilt
+    /// das alte Verhalten: alles schicken, Jira meldet Fehler selbst).
+    func fieldInfo(projectKey: String, issueTypeId: String) async -> FieldInfo? {
+        let cacheKey = "\(projectKey)|\(issueTypeId)"
+        if let cached = fieldInfoCache[cacheKey] { return cached }
+        guard let client = appState.currentClient(),
+              let fields = try? await client.createMetaFields(projectKey: projectKey,
+                                                              issueTypeId: issueTypeId),
+              !fields.isEmpty else { return nil }
+        let supported = dialogFieldIds
+        let info = FieldInfo(
+            fieldIds: Set(fields.map(\.fieldId)),
+            missingRequired: fields
+                .filter { $0.required == true && $0.hasDefaultValue != true
+                    && !supported.contains($0.fieldId) }
+                .map { $0.name ?? $0.fieldId })
+        fieldInfoCache[cacheKey] = info
+        Log.app.info("CreateIssue: Maske \(projectKey, privacy: .public)/\(issueTypeId, privacy: .public) mit \(fields.count) Feldern, \(info.missingRequired.count) Pflichtfelder nur in Jira")
+        return info
+    }
+
+    /// Jiras eigene Anlege-Maske im Browser, vorbelegt mit Projekt, Typ,
+    /// Titel und Beschreibung — für Typen mit Pflichtfeldern, die der Dialog
+    /// nicht kennt.
+    func createInJiraURL(projectKey: String, issueTypeId: String,
+                         summary: String, description: String) -> URL? {
+        guard let base = appState.siteBaseURL,
+              let project = projects.first(where: { $0.key == projectKey }),
+              var components = URLComponents(
+                  url: base.appendingPathComponent("secure/CreateIssueDetails!init.jspa"),
+                  resolvingAgainstBaseURL: false) else { return nil }
+        var items = [URLQueryItem(name: "pid", value: project.id),
+                     URLQueryItem(name: "issuetype", value: issueTypeId)]
+        if !summary.isEmpty { items.append(URLQueryItem(name: "summary", value: summary)) }
+        if !description.isEmpty { items.append(URLQueryItem(name: "description", value: description)) }
+        components.queryItems = items
+        return components.url
     }
 
     // MARK: - Vorbelegung
@@ -184,7 +240,10 @@ final class CreateIssueService {
         if !componentIds.isEmpty {
             fields["components"] = componentIds.map { ["id": $0] }
         }
-        if let teamId, let teamFieldId {
+        // Das Team nur, wenn die Maske das Feld hat — sonst lehnt Jira das
+        // ganze Issue ab (Vorbelegung stammt evtl. aus einem anderen Projekt).
+        let info = await fieldInfo(projectKey: projectKey, issueTypeId: issueTypeId)
+        if let teamId, let teamFieldId, info?.fieldIds.contains(teamFieldId) ?? true {
             fields[teamFieldId] = teamId
         }
 

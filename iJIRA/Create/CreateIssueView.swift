@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// „Neues Issue"-Dialog (Sheet im Hauptfenster, ⌘N). Projekt, Typ, Team und
@@ -22,6 +23,7 @@ struct CreateIssueView: View {
     @State private var editorController = MarkdownEditorController()
     @State private var isCreating = false
     @State private var errorMessage: String?
+    @State private var fieldInfo: CreateIssueService.FieldInfo?
     @FocusState private var summaryFocused: Bool
 
     var body: some View {
@@ -85,6 +87,10 @@ struct CreateIssueView: View {
                                   query: mentionQuery,
                                   controller: editorController)
 
+            if let missing = fieldInfo?.missingRequired, !missing.isEmpty {
+                missingFieldsNote(missing)
+            }
+
             HStack(spacing: 10) {
                 if let errorMessage {
                     Text(errorMessage)
@@ -109,6 +115,10 @@ struct CreateIssueView: View {
         .padding(20)
         .frame(width: 560)
         .task { await initialLoad() }
+        .task(id: "\(projectKey ?? "")|\(issueTypeId ?? "")") {
+            guard let projectKey, let issueTypeId else { fieldInfo = nil; return }
+            fieldInfo = await service.fieldInfo(projectKey: projectKey, issueTypeId: issueTypeId)
+        }
         .onChange(of: projectKey) { oldValue, newValue in
             // Beim ersten Setzen (initialLoad) nicht doppelt laden.
             guard oldValue != nil, oldValue != newValue else { return }
@@ -132,14 +142,52 @@ struct CreateIssueView: View {
 
     @ViewBuilder
     private var teamPicker: some View {
-        Picker("Team", selection: $teamId) {
+        // Ohne Team-Feld zeigt der Picker „Kein Team"; die Auswahl bleibt
+        // für den Wechsel zurück in ein Projekt mit Team-Feld erhalten.
+        Picker("Team", selection: Binding(get: { teamFieldAvailable ? teamId : nil },
+                                          set: { teamId = $0 })) {
             Text("Kein Team").tag(String?.none)
             ForEach(teamOptions) { team in
                 Text(team.name).tag(Optional(team.id))
             }
         }
         .labelsHidden()
-        .disabled(service.teamFieldId == nil)
+        .disabled(!teamFieldAvailable)
+        .help(teamFieldAvailable ? "" : String(localized: "Dieser Issue-Typ hat in Jira kein Team-Feld."))
+    }
+
+    private var teamFieldAvailable: Bool {
+        guard let teamFieldId = service.teamFieldId else { return false }
+        return fieldInfo?.fieldIds.contains(teamFieldId) ?? true
+    }
+
+    /// Hinweis auf Pflichtfelder, die nur Jiras eigene Maske abfragt.
+    private func missingFieldsNote(_ names: [String]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text("Jira verlangt für diesen Typ außerdem: \(names.formatted(.list(type: .and))). Das geht nur in Jira.")
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("In Jira anlegen") {
+                openInJira()
+            }
+            .disabled(projectKey == nil || issueTypeId == nil)
+        }
+        .padding(10)
+        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func openInJira() {
+        guard let projectKey, let issueTypeId,
+              let url = service.createInJiraURL(
+                  projectKey: projectKey, issueTypeId: issueTypeId,
+                  summary: summary.trimmingCharacters(in: .whitespacesAndNewlines),
+                  description: descriptionText.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return }
+        NSWorkspace.shared.open(url)
+        dismiss()
     }
 
     /// Team-Liste; enthält den Default auch dann, wenn er (noch) nicht in den
@@ -224,9 +272,9 @@ struct CreateIssueView: View {
             issueTypeId = nil
         }
         if issueTypeId == nil {
-            // Sinnvoller Standard: "Task"/"Aufgabe", sonst erster Typ.
+            // Sinnvoller Standard: "Task" (in den Sprachen der App), sonst erster Typ.
             issueTypeId = issueTypes.first {
-                ["task", "aufgabe"].contains($0.name.lowercased())
+                ["task", "aufgabe", "tâche", "tarea", "tarefa", "タスク"].contains($0.name.lowercased())
             }?.id ?? issueTypes.first?.id
         }
     }

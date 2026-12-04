@@ -452,6 +452,9 @@ struct EditorToken {
         case media
         /// `[Datei](…/attachment/content/…)` — Upload ohne Media-UUID
         case attachmentLink
+        /// `[Beschriftung](ijira-keep:art/N)` — beim Bearbeiten erhaltener
+        /// Jira-Inhalt (Bild, Panel, Datum …), siehe `adfToMarkdown`.
+        case kept
     }
 
     let kind: Kind
@@ -459,6 +462,8 @@ struct EditorToken {
     let range: NSRange
     /// Sichtbarer Name (Person bzw. Datei).
     let labelRange: NSRange
+    /// Bei `.kept`: Art des Inhalts („panel", „date" …) fürs Symbol.
+    var keptKind: String? = nil
 
     private static let mentionRegex = try! NSRegularExpression(
         pattern: "@\\[([^\\]\n]+)\\]\\([^)\n]+\\)")
@@ -466,6 +471,8 @@ struct EditorToken {
         pattern: "!\\[([^\\]\n]*)\\]\\(media:[^)\n]+\\)")
     private static let attachmentLinkRegex = try! NSRegularExpression(
         pattern: "(?<!!)\\[([^\\]\n]+)\\]\\(https?://[^)\\s]*/attachment/content/[^)\\s]*\\)")
+    private static let keptRegex = try! NSRegularExpression(
+        pattern: "\\[([^\\]\n]+)\\]\\(ijira-keep:([a-z]+)/[0-9]+\\)")
 
     static func find(in string: String) -> [EditorToken] {
         let full = NSRange(location: 0, length: (string as NSString).length)
@@ -478,6 +485,11 @@ struct EditorToken {
         collect(mentionRegex, .mention)
         collect(mediaRegex, .media)
         collect(attachmentLinkRegex, .attachmentLink)
+        for match in keptRegex.matches(in: string, range: full) {
+            let kind = (string as NSString).substring(with: match.range(at: 2))
+            tokens.append(EditorToken(kind: .kept, range: match.range,
+                                      labelRange: match.range(at: 1), keptKind: kind))
+        }
         return tokens.sorted { $0.range.location < $1.range.location }
     }
 
@@ -491,7 +503,11 @@ struct EditorToken {
     fileprivate func apply(to storage: NSTextStorage) {
         let size = NSFont.systemFontSize
         let font = NSFont.systemFont(ofSize: size, weight: .semibold)
-        let color: NSColor = kind == .mention ? .controlAccentColor : .systemTeal
+        let color: NSColor = switch kind {
+        case .mention: .controlAccentColor
+        case .media, .attachmentLink: .systemTeal
+        case .kept: .secondaryLabelColor
+        }
         let text = storage.string as NSString
 
         storage.addAttributes([
@@ -516,6 +532,26 @@ struct EditorToken {
         case .attachmentLink:
             // „[" wird zum Symbol.
             markIcon(at: range.location, color: color, font: font, in: storage)
+        case .kept:
+            markIcon(at: range.location, color: color, font: font, in: storage,
+                     symbolName: Self.keptSymbol(keptKind))
+        }
+    }
+
+    private static func keptSymbol(_ kind: String?) -> String {
+        switch kind {
+        case "media": return "paperclip"
+        case "panel": return "info.square"
+        case "expand": return "chevron.right.square"
+        case "table": return "tablecells"
+        case "date": return "calendar"
+        case "status": return "tag"
+        case "text": return "paintbrush"
+        case "card": return "link"
+        case "list": return "list.bullet"
+        case "quote": return "text.quote"
+        case "emoji": return "face.smiling"
+        default: return "puzzlepiece"
         }
     }
 
@@ -525,6 +561,8 @@ struct EditorToken {
         case .mention: return String(localized: "Erwähnung: \(label)")
         case .media, .attachmentLink:
             return label.isEmpty ? String(localized: "Anhang: Datei") : String(localized: "Anhang: \(label)")
+        case .kept:
+            return String(localized: "Bleibt unverändert erhalten; ändern nur in Jira: \(label)")
         }
     }
 
@@ -535,7 +573,8 @@ struct EditorToken {
 
     /// Das Zeichen bleibt im Layout, wird aber unsichtbar und per Kerning
     /// auf Symbolbreite gebracht; das Symbol zeichnet `TokenLayoutManager`.
-    private func markIcon(at location: Int, color: NSColor, font: NSFont, in storage: NSTextStorage) {
+    private func markIcon(at location: Int, color: NSColor, font: NSFont, in storage: NSTextStorage,
+                          symbolName: String = "paperclip") {
         let range = NSRange(location: location, length: 1)
         let character = (storage.string as NSString).substring(with: range)
         let glyphWidth = (character as NSString).size(withAttributes: [.font: font]).width
@@ -544,7 +583,7 @@ struct EditorToken {
             .font: font,
             .foregroundColor: NSColor.clear,
             .kern: max(0, iconWidth - glyphWidth),
-            .tokenIcon: TokenIcon(symbolName: "paperclip", color: color, pointSize: font.pointSize - 1),
+            .tokenIcon: TokenIcon(symbolName: symbolName, color: color, pointSize: font.pointSize - 1),
         ], range: range)
     }
 }

@@ -288,7 +288,7 @@ final class BoardStore {
             guard let transition else {
                 throw JiraError.http(status: 0)
             }
-            try await client.applyTransition(issueKey: issueKey, transitionId: transition.id)
+            try await client.applyTransition(issueKey: issueKey, transition: transition)
             Log.app.info("DnD \(issueKey, privacy: .public) → \(columnName, privacy: .public) via Transition \(transition.id, privacy: .public)")
             await refreshSnapshot(boardId: boardId)
         } catch {

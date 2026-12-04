@@ -49,6 +49,19 @@ enum AppTime {
         return formatter
     }
 
+    /// Datumsknoten aus Jira-Texten (ADF `date`) speichern einen Kalendertag
+    /// als Mitternacht UTC in Millisekunden. Angezeigt wird genau dieser Tag —
+    /// in der Systemzeitzone wäre es westlich von UTC der Vortag.
+    static func adfDateLabel(millis: String) -> String? {
+        guard let value = Double(millis) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: Date(timeIntervalSince1970: value / 1000))
+    }
+
     private static let isoDayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

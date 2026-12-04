@@ -20,6 +20,8 @@ struct ConversationView: View {
     @State private var isLoadingOlder = false
     @State private var olderFullyLoaded = false
     @State private var loadOlderError: String?
+    @State private var isServiceDesk = false
+    @State private var internalNote = true
 
     init(issueKey: String, store: NotificationStore, appState: AppState) {
         self.issueKey = issueKey
@@ -50,6 +52,11 @@ struct ConversationView: View {
         }
         .onChange(of: replyText) { _, newValue in
             CommentDrafts.shared[issueKey] = newValue
+        }
+        .task(id: issueKey) {
+            internalNote = true
+            guard let client = appState.currentClient() else { return }
+            isServiceDesk = await KnownProjects.isServiceDesk(issueKey: issueKey, client: client)
         }
     }
 
@@ -148,6 +155,9 @@ struct ConversationView: View {
                                   query: mentionQuery,
                                   controller: editorController)
             HStack(spacing: 8) {
+                if isServiceDesk {
+                    CommentAudiencePicker(internalNote: $internalNote)
+                }
                 if let error = sendError {
                     Text(error).font(.caption2).foregroundStyle(.red).lineLimit(1)
                 }
@@ -250,7 +260,8 @@ struct ConversationView: View {
         do {
             let comment = try await client.addComment(
                 issueKey: issueKey,
-                adfBody: markdownToADFBody(trimmed, siteBaseURL: appState.siteBaseURL))
+                adfBody: markdownToADFBody(trimmed, siteBaseURL: appState.siteBaseURL),
+                internalNote: isServiceDesk && internalNote)
 
             let displayName: String
             if case .connected(let name, _) = appState.connection { displayName = name }

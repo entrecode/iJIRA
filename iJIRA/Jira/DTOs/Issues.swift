@@ -57,6 +57,15 @@ struct CommentDTO: Decodable, Sendable {
     let author: UserDTO?
     let created: String
     let body: ADFNode?
+    /// Jira Service Management: `false` = interne Notiz, für Kunden unsichtbar.
+    var jsdPublic: Bool? = nil
+    /// Auf eine Rolle oder Gruppe beschränkter Kommentar.
+    var visibility: Visibility? = nil
+
+    struct Visibility: Decodable, Sendable {
+        let type: String?
+        let value: String?
+    }
 
     var bodyText: String { body?.plainText() ?? "" }
 }
@@ -93,6 +102,10 @@ struct ADFNode: Codable, Sendable {
     let content: [ADFNode]?
     let marks: [ADFMark]?
     let attrs: ADFAttrs?
+    /// Alle Attribute im Original, auch die, die `ADFAttrs` nicht kennt
+    /// (Expand-Titel, Datum, Farben, Breiten …). Beim Kodieren haben sie
+    /// Vorrang — ein eingelesener Knoten geht so unverändert zurück an Jira.
+    var rawAttrs: JSONValue? = nil
 
     /// Plaintext-Reduktion (für Listen-Vorschau & Push-Body). Mentions/Emojis
     /// werden über ihren `text`-Attribut-Wert eingesetzt.
@@ -123,6 +136,62 @@ struct ADFNode: Codable, Sendable {
 struct ADFMark: Codable, Sendable {
     let type: String?
     let attrs: ADFAttrs?
+    /// Original-Attribute (z. B. Textfarbe), siehe `ADFNode.rawAttrs`.
+    var rawAttrs: JSONValue? = nil
+}
+
+// Eigene Kodierung nur, um die Original-Attribute mitzunehmen. In einer
+// Extension, damit die memberwise-Initializer erhalten bleiben.
+extension ADFNode {
+    private enum CodingKeys: String, CodingKey {
+        case type, text, content, marks, attrs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        content = try c.decodeIfPresent([ADFNode].self, forKey: .content)
+        marks = try c.decodeIfPresent([ADFMark].self, forKey: .marks)
+        attrs = try c.decodeIfPresent(ADFAttrs.self, forKey: .attrs)
+        rawAttrs = try? c.decodeIfPresent(JSONValue.self, forKey: .attrs)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(type, forKey: .type)
+        try c.encodeIfPresent(text, forKey: .text)
+        try c.encodeIfPresent(content, forKey: .content)
+        try c.encodeIfPresent(marks, forKey: .marks)
+        if let rawAttrs {
+            try c.encode(rawAttrs, forKey: .attrs)
+        } else {
+            try c.encodeIfPresent(attrs, forKey: .attrs)
+        }
+    }
+}
+
+extension ADFMark {
+    private enum CodingKeys: String, CodingKey {
+        case type, attrs
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        attrs = try c.decodeIfPresent(ADFAttrs.self, forKey: .attrs)
+        rawAttrs = try? c.decodeIfPresent(JSONValue.self, forKey: .attrs)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(type, forKey: .type)
+        if let rawAttrs {
+            try c.encode(rawAttrs, forKey: .attrs)
+        } else {
+            try c.encodeIfPresent(attrs, forKey: .attrs)
+        }
+    }
 }
 
 struct ADFAttrs: Codable, Sendable {

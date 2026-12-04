@@ -152,7 +152,7 @@ final class IssueDetailModel {
             if assignableUsers.isEmpty {
                 assignableUsers = (try? await client.assignableUsers(issueKey: issueKey)) ?? []
             }
-            availableTransitions = (try? await client.transitions(issueKey: issueKey)) ?? []
+            availableTransitions = await loadTransitions(client) ?? []
         } catch {
             loadError = (error as? JiraError)?.userMessage ?? error.localizedDescription
         }
@@ -166,10 +166,20 @@ final class IssueDetailModel {
             comments = (try? await client.allComments(issueKey: issueKey)) ?? comments
             children = (try? await client.childIssues(parentKey: issueKey)) ?? children
             archiveStatus = (try? await client.archiveStatus(issueKey: issueKey)) ?? archiveStatus
-            availableTransitions = (try? await client.transitions(issueKey: issueKey))
-                ?? availableTransitions
+            availableTransitions = await loadTransitions(client) ?? availableTransitions
         } catch {
             actionError = (error as? JiraError)?.userMessage ?? error.localizedDescription
+        }
+    }
+
+    /// Mögliche Statuswechsel; `nil` bei Fehler (geloggt, damit ein leeres
+    /// Status-Menü nachvollziehbar ist).
+    private func loadTransitions(_ client: JiraClient) async -> [TransitionDTO]? {
+        do {
+            return try await client.transitions(issueKey: issueKey)
+        } catch {
+            Log.app.error("Transitions \(self.issueKey, privacy: .public): \(String(describing: error), privacy: .public)")
+            return nil
         }
     }
 
@@ -182,7 +192,7 @@ final class IssueDetailModel {
     func applyTransition(_ transition: TransitionDTO) async -> Bool {
         let success = await performEdit { client in
             try await client.applyTransition(issueKey: self.issueKey,
-                                             transitionId: transition.id)
+                                             transition: transition)
         }
         if success {
             Log.app.info("Transition \(self.issueKey, privacy: .public) → \(transition.to?.name ?? transition.name ?? "?", privacy: .public)")
@@ -226,44 +236,33 @@ final class IssueDetailModel {
         }
     }
 
-    /// Rich-Text (Beschreibung, Testplan) als editierbares Markdown — plus
-    /// die Blöcke, die Markdown nicht abbilden kann; sie werden beim
-    /// Speichern wieder angehängt.
+    /// Rich-Text (Beschreibung, Testplan) als editierbares Markdown. Was
+    /// Markdown nicht abbilden kann, steht als Pille im Text und kommt beim
+    /// Speichern unverändert an seiner Stelle zurück.
     func markdownConversion(of document: ADFNode?) -> ADFMarkdownConversion {
         guard let document else {
-            return ADFMarkdownConversion(markdown: "", preservedNodes: [])
+            return ADFMarkdownConversion(markdown: "", kept: KeptADF())
         }
         return adfToMarkdown(document, siteBase: siteBaseURL)
     }
 
-    func saveDescription(markdown: String, preservedNodes: [[String: Any]]) async -> Bool {
-        let doc = adfDocument(markdown: markdown, preservedNodes: preservedNodes)
+    func saveDescription(markdown: String, kept: KeptADF) async -> Bool {
+        let doc = markdownToADFDoc(markdown, siteBaseURL: siteBaseURL, kept: kept)
         return await performEdit { client in
             try await client.editIssue(key: self.issueKey, fields: ["description": doc])
         }
     }
 
     /// Testplan speichern; leer → Feld leeren (die Karte verschwindet dann).
-    func saveTestPlan(markdown: String, preservedNodes: [[String: Any]]) async -> Bool {
+    func saveTestPlan(markdown: String, kept: KeptADF) async -> Bool {
         guard let fieldId = testPlanField?.id else { return false }
         let isEmpty = markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && preservedNodes.isEmpty
         let value: Any = isEmpty
             ? NSNull()
-            : adfDocument(markdown: markdown, preservedNodes: preservedNodes)
+            : markdownToADFDoc(markdown, siteBaseURL: siteBaseURL, kept: kept)
         return await performEdit { client in
             try await client.editIssue(key: self.issueKey, fields: [fieldId: value])
         }
-    }
-
-    private func adfDocument(markdown: String, preservedNodes: [[String: Any]]) -> [String: Any] {
-        var doc = markdownToADFDoc(markdown, siteBaseURL: siteBaseURL)
-        if !preservedNodes.isEmpty {
-            var content = doc["content"] as? [[String: Any]] ?? []
-            content += preservedNodes
-            doc["content"] = content
-        }
-        return doc
     }
 
     func loadLinkTypes() async {
@@ -463,7 +462,21 @@ final class IssueDetailModel {
 
     // MARK: - Kommentare
 
-    func addComment(markdown: String) async -> Bool {
+    /// Zuweisbare Personen per Server-Suche (für den Personen-Picker).
+    func searchAssignableUsers(_ query: String) async -> [UserDTO] {
+        guard let client else { return [] }
+        return ((try? await client.assignableUsers(issueKey: issueKey, query: query, maxResults: 20)) ?? [])
+            .filter { ($0.accountType ?? "atlassian") == "atlassian" && ($0.active ?? true) }
+    }
+
+    /// Service-Management-Projekt? Dann bietet das Kommentarfeld die Wahl
+    /// zwischen interner Notiz und Antwort an Kunden.
+    func isServiceDesk() async -> Bool {
+        guard let client else { return false }
+        return await KnownProjects.isServiceDesk(issueKey: issueKey, client: client)
+    }
+
+    func addComment(markdown: String, internalNote: Bool = false) async -> Bool {
         guard let client else {
             actionError = String(localized: "Nicht mit Jira verbunden.")
             return false
@@ -475,7 +488,8 @@ final class IssueDetailModel {
         actionError = nil
         do {
             let body = markdownToADFBody(markdown, siteBaseURL: siteBaseURL)
-            let comment = try await client.addComment(issueKey: issueKey, adfBody: body)
+            let comment = try await client.addComment(issueKey: issueKey, adfBody: body,
+                                                      internalNote: internalNote)
             comments.append(comment)
             return true
         } catch {

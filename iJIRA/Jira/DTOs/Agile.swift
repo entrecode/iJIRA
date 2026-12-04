@@ -129,7 +129,11 @@ struct WorklogEntryDTO: Codable, Sendable {
 }
 
 struct PriorityDTO: Codable, Sendable {
+    var id: String? = nil
     let name: String?
+    /// Z. B. …/images/icons/priorities/high.svg — sprachunabhängig, anders
+    /// als der Name.
+    var iconUrl: String? = nil
 }
 
 /// Antwortform der Agile-Issue-Endpoints UND von /rest/api/3/search/jql —
@@ -147,10 +151,53 @@ struct TransitionDTO: Decodable, Sendable, Identifiable {
     let id: String
     let name: String?
     let to: ToStatus?
+    /// Jira zeigt bei diesem Übergang eine Eingabemaske.
+    var hasScreen: Bool? = nil
+    /// Felder der Maske (nur mit `expand=transitions.fields`).
+    var fields: [String: Field]? = nil
 
     struct ToStatus: Decodable, Sendable {
         let id: String?
         let name: String?
+        var statusCategory: StatusCategoryDTO? = nil
+    }
+
+    struct Field: Decodable, Sendable {
+        let required: Bool?
+        let name: String?
+        let allowedValues: [Value]?
+        let defaultValue: Value?
+
+        struct Value: Decodable, Sendable {
+            let id: String?
+            let name: String?
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case required, name, allowedValues, defaultValue
+        }
+
+        // allowedValues/defaultValue haben je nach Feld andere Formen —
+        // was nicht passt, wird ignoriert statt die Transition zu verwerfen.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            required = try? c.decodeIfPresent(Bool.self, forKey: .required)
+            name = try? c.decodeIfPresent(String.self, forKey: .name)
+            allowedValues = try? c.decodeIfPresent([Value].self, forKey: .allowedValues)
+            defaultValue = try? c.decodeIfPresent(Value.self, forKey: .defaultValue)
+        }
+    }
+
+    /// Felder, die wie in Jiras Maske vorbelegt mitgehen. Heute nur die
+    /// Resolution: Ohne sie landet ein Issue per REST in „Done", gilt in
+    /// Filtern aber weiter als offen. Vorbelegung wie in Jiras Dialog —
+    /// Standardwert, sonst der erste Eintrag.
+    var prefilledFields: [String: Any]? {
+        guard let resolution = fields?["resolution"],
+              resolution.required == true || to?.statusCategory?.key == "done",
+              let id = resolution.defaultValue?.id ?? resolution.allowedValues?.first?.id
+        else { return nil }
+        return ["resolution": ["id": id]]
     }
 }
 

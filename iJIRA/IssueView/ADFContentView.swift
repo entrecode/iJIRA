@@ -24,10 +24,20 @@ struct ADFContentView: View {
 
     // MARK: - Blöcke
 
+    /// Jeder Block nimmt die Höhe, die er bei der angebotenen Breite braucht —
+    /// egal, welche Höhe der Container vorschlägt. Ohne das ist ein `Text` in
+    /// der Höhe stauchbar: Schlägt ein Container beim Platzieren eine
+    /// endliche Höhe vor (die Kommentarzeile tut das über ihren `HStack` mit
+    /// dem Avatar), verteilt der Block-`VStack` sie nach Flexibilität neu.
+    /// Je nach Breite bekommt ein mehrzeiliger Block dabei weniger als nötig
+    /// und wird auf eine Zeile mit „…" gekürzt; die fehlende Höhe steht
+    /// stattdessen als Leerfläche unter dem Text. Mit festen Höhen gibt es
+    /// nichts zu verteilen.
     private func blockViews(_ nodes: [ADFNode]) -> AnyView {
         AnyView(
             ForEach(Array(nodes.enumerated()), id: \.offset) { _, node in
                 blockView(node)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         )
     }
@@ -199,7 +209,8 @@ struct ADFContentView: View {
         .padding(.vertical, 6)
         // Füllt die vom Layout zugeteilte Fläche, damit Hintergrund und
         // Rahmen bündig sind. Unbedenklich, weil `ADFTableLayout` beim
-        // Messen nie eine endliche Höhe vorschlägt (vgl. Zitat-Kommentar).
+        // Messen nie eine endliche Höhe vorschlägt und die Blöcke darin ihre
+        // Höhe ohnehin festhalten (vgl. `blockViews`).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(cellBackground(cell, isHeader: isHeader))
         .overlay(Rectangle().stroke(Color.secondary.opacity(0.25), lineWidth: 0.5))

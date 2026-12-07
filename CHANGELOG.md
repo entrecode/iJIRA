@@ -9,6 +9,13 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+### Behoben
+
+- **Abgeschnittene Kommentare:** Je nach Fensterbreite kürzte die
+  Issue-Ansicht mehrzeilige Absätze und Listenpunkte in Kommentaren auf eine
+  Zeile mit „…“, darunter blieb eine Lücke. Text bricht jetzt bei jeder Breite
+  vollständig um, auch in Beschreibung und Testplan.
+
 ## [1.6.0] – 2026-12-04
 
 ### Neu

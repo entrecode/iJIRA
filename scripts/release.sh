@@ -92,8 +92,8 @@ git tag "$VERSION"
 echo "==> Build + Notarisierung"
 scripts/notarize.sh
 
-# Notes der neuen Version — für das GitHub-Release wie für den appcast
-# (Sparkle zeigt sie im Update-Dialog).
+# Notes der neuen Version für das GitHub-Release. Der appcast nimmt mehr:
+# alle Versionen seit Einführung von Sparkle (siehe make-appcast.sh).
 NOTES_FILE=".build-release/RELEASE_NOTES.md"
 awk -v ver="$VERSION" '
     $0 ~ "^## \\[" ver "\\]" {flag=1; next}
@@ -102,7 +102,7 @@ awk -v ver="$VERSION" '
     flag
 ' CHANGELOG.md > "$NOTES_FILE"
 
-scripts/make-appcast.sh "$VERSION" "$NOTES_FILE"
+scripts/make-appcast.sh "$VERSION"
 
 echo
 echo "✅ Release $VERSION getaggt und gebaut."

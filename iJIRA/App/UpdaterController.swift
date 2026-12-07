@@ -6,13 +6,15 @@ import Sparkle
 /// eigenen Updateserver. Jedes Update ist mit dem privaten EdDSA-Schlüssel
 /// signiert und wird gegen `SUPublicEDKey` geprüft.
 ///
-/// Bewusst ohne User-Driver-Delegate: iJIRA ist eine reguläre App mit
-/// Dock-Icon, und dafür passt Sparkles Standardverhalten genau — es zeigt ein
-/// gefundenes Update erst, wenn der Nutzer ohnehin in der App ist, statt sich
-/// in den Vordergrund zu drängen. (Sparkle entscheidet das anhand der
-/// Activation Policy zur Laufzeit, siehe `SUApplicationInfo`.)
+/// Der User-Driver-Delegate kürzt nur die Release-Notes im Update-Dialog
+/// (siehe `ReleaseNotesFilter`). Wann und wie Sparkle ein Update zeigt,
+/// bleibt beim Standardverhalten: iJIRA ist eine reguläre App mit Dock-Icon,
+/// und Sparkle zeigt ein gefundenes Update erst, wenn der Nutzer ohnehin in
+/// der App ist, statt sich in den Vordergrund zu drängen. (Sparkle
+/// entscheidet das anhand der Activation Policy zur Laufzeit, siehe
+/// `SUApplicationInfo`.)
 @MainActor
-final class UpdaterController: NSObject, NSMenuItemValidation {
+final class UpdaterController: NSObject, NSMenuItemValidation, SPUStandardUserDriverDelegate {
     static let shared = UpdaterController()
 
     /// `nil`, solange kein öffentlicher Schlüssel konfiguriert ist — siehe
@@ -40,7 +42,17 @@ final class UpdaterController: NSObject, NSMenuItemValidation {
         }
         controller = SPUStandardUpdaterController(startingUpdater: true,
                                                   updaterDelegate: nil,
-                                                  userDriverDelegate: nil)
+                                                  userDriverDelegate: self)
+    }
+
+    /// Zeigt nur die Notes der Versionen nach der installierten.
+    nonisolated func standardUserDriverWillShowReleaseNotesText(
+        _ releaseNotesAttributedString: NSAttributedString,
+        forUpdate update: SUAppcastItem,
+        withBundleDisplayVersion bundleDisplayVersion: String,
+        bundleVersion: String
+    ) -> NSAttributedString? {
+        ReleaseNotesFilter.notes(releaseNotesAttributedString, newerThan: bundleDisplayVersion)
     }
 
     /// Menü-Action „Nach Updates suchen …".

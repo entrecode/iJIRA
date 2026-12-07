@@ -9,6 +9,12 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+### Geändert
+
+- **Update-Hinweise:** Der Update-Dialog zeigt alle Neuerungen seit der
+  installierten Version, nicht nur die der neuesten. Beim Update auf diese
+  Version stehen einmalig noch alle Versionen seit 1.1.1 untereinander.
+
 ## [1.6.1] – 2026-12-07
 
 ### Behoben

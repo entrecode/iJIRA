@@ -9,6 +9,8 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 
 ## [Unreleased]
 
+## [1.6.2] – 2026-12-23
+
 ### Geändert
 
 - **Update-Hinweise:** Der Update-Dialog zeigt alle Neuerungen seit der
@@ -438,7 +440,8 @@ Erstes Release: Menüleisten-App mit JIRA-Notifications als Messenger-artige
 Timeline, Antworten mit Markdown-Support (`code`, Code-Blöcke, **fett**,
 *kursiv*) und echten macOS-Push-Benachrichtigungen.
 
-[Unreleased]: https://github.com/entrecode/iJIRA/compare/1.6.1...HEAD
+[Unreleased]: https://github.com/entrecode/iJIRA/compare/1.6.2...HEAD
+[1.6.2]: https://github.com/entrecode/iJIRA/compare/1.6.1...1.6.2
 [1.6.1]: https://github.com/entrecode/iJIRA/compare/1.6.0...1.6.1
 [1.6.0]: https://github.com/entrecode/iJIRA/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/entrecode/iJIRA/compare/1.4.0...1.5.0

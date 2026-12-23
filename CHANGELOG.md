@@ -15,6 +15,12 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
   installierten Version, nicht nur die der neuesten. Beim Update auf diese
   Version stehen einmalig noch alle Versionen seit 1.1.1 untereinander.
 
+### Behoben
+
+- **Listen mit Links:** Enthielt ein Listenpunkt oder eine Aufgabe einen Link,
+  stand der Aufzählungspunkt, die Ziffer oder die Checkbox eine Zeile über dem
+  Text. Jetzt stehen beide wieder auf einer Höhe.
+
 ## [1.6.1] – 2026-12-07
 
 ### Behoben

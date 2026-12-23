@@ -36,7 +36,23 @@ private struct LinkCursorModifier: ViewModifier {
 ///
 /// Klicks gehen an die `openURL`-Aktion der Umgebung — so öffnen Browse-Links
 /// in der Issue-Ansicht weiterhin die Detailview statt des Browsers.
-struct LinkTextView: NSViewRepresentable {
+///
+/// Eine `NSTextView` meldet SwiftUI keine Text-Baseline; ohne `alignmentGuide`
+/// gälte die Oberkante, und in Listen stünde der Aufzählungspunkt (bzw. Ziffer
+/// oder Checkbox) eine Zeile über dem Text.
+struct LinkTextView: View {
+    let text: NSAttributedString
+
+    var body: some View {
+        LinkTextRepresentable(text: text)
+            .alignmentGuide(.firstTextBaseline) { dimensions in
+                // Eigene Instanz: SwiftUI garantiert hier keinen Main-Thread.
+                TextMeasurer().firstBaseline(of: text, width: dimensions.width)
+            }
+    }
+}
+
+private struct LinkTextRepresentable: NSViewRepresentable {
     let text: NSAttributedString
 
     func makeNSView(context: Context) -> NSTextView {
@@ -66,7 +82,7 @@ struct LinkTextView: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
-        TextMeasurer.size(of: text, width: proposal.width)
+        TextMeasurer.shared.size(of: text, width: proposal.width)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -89,31 +105,44 @@ struct LinkTextView: NSViewRepresentable {
 
 /// Misst Text mit derselben Engine (TextKit 1), mit der `LinkTextView`
 /// ihn setzt — sonst bricht die Zeile anders um als berechnet.
-@MainActor
-private enum TextMeasurer {
-    private static let storage = NSTextStorage()
-    private static let container: NSTextContainer = {
-        let container = NSTextContainer()
+private final class TextMeasurer {
+    /// Wiederverwendet für die häufigen Größenabfragen auf dem Main-Thread.
+    @MainActor static let shared = TextMeasurer()
+
+    private let storage = NSTextStorage()
+    private let container = NSTextContainer()
+    private let layoutManager = NSLayoutManager()
+
+    init() {
         container.lineFragmentPadding = 0
-        return container
-    }()
-    private static let layoutManager: NSLayoutManager = {
-        let manager = NSLayoutManager()
-        manager.addTextContainer(container)
-        storage.addLayoutManager(manager)
-        return manager
-    }()
+        layoutManager.addTextContainer(container)
+        storage.addLayoutManager(layoutManager)
+    }
 
     /// Breite: höchstens die angebotene, sonst die natürliche — wie `Text`
     /// nimmt die View nur so viel Platz, wie der Text braucht.
-    static func size(of text: NSAttributedString, width: CGFloat?) -> CGSize {
-        let manager = layoutManager
+    func size(of text: NSAttributedString, width: CGFloat?) -> CGSize {
+        let available = layOut(text, width: width)
+        let used = layoutManager.usedRect(for: container)
+        return CGSize(width: min(ceil(used.width), available), height: ceil(used.height))
+    }
+
+    /// Abstand der ersten Grundlinie von der Oberkante.
+    func firstBaseline(of text: NSAttributedString, width: CGFloat) -> CGFloat {
+        layOut(text, width: width)
+        guard layoutManager.numberOfGlyphs > 0 else { return 0 }
+        return layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY
+            + layoutManager.location(forGlyphAt: 0).y
+    }
+
+    /// Setzt den Text und liefert die dabei verwendete Breite.
+    @discardableResult
+    private func layOut(_ text: NSAttributedString, width: CGFloat?) -> CGFloat {
         storage.setAttributedString(text)
         let available = width.flatMap { $0.isFinite ? max($0, 1) : nil } ?? 100_000
         container.containerSize = NSSize(width: available, height: .greatestFiniteMagnitude)
-        manager.ensureLayout(for: container)
-        let used = manager.usedRect(for: container)
-        return CGSize(width: min(ceil(used.width), available), height: ceil(used.height))
+        layoutManager.ensureLayout(for: container)
+        return available
     }
 }
 

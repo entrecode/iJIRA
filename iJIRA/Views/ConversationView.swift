@@ -379,12 +379,8 @@ private struct MessageBubble: View {
 
     @ViewBuilder
     private var bodyText: some View {
-        if let node = decodeADF(notification.bodyADFJSON), node.containsLink {
-            // Mit Links: AppKit-Text (Zeigehand, verlässlicher Klick).
-            // 11 pt = `.subheadline` wie die übrigen Sprechblasen.
-            LinkTextView(text: ADFAttributedBuilder(size: 11).document(node))
-        } else if let rich = renderADF(notification.bodyADFJSON) {
-            Text(rich)
+        if let document = decodeADF(notification.bodyADFJSON), !document.isBlank {
+            ADFContentView(document: document, compact: true)
         } else {
             Text(notification.bodyPreview.isEmpty ? String(localized: "(kein Text)") : notification.bodyPreview)
         }

@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Block-basierte ADF-Darstellung für die Issue-Detail-Ansicht: Absätze,
-/// Überschriften, Listen, Code, Zitate, Panels und — via Attachment-Zuordnung —
-/// eingebettete Bilder/Videos. Deutlich vollständiger als die kompakte
-/// `attributedText()`-Variante der Menüleiste.
+/// Block-basierte ADF-Darstellung: Absätze, Überschriften, Listen, Code,
+/// Zitate, Panels und — via Attachment-Zuordnung — eingebettete Bilder/Videos.
+/// Für die Issue-Ansicht und (`compact`) die Sprechblasen im Newsfeed.
 struct ADFContentView: View {
     let document: ADFNode
+    /// Für Sprechblasen: kleinere Schrift, engere Abstände und nur so breit
+    /// wie der Inhalt.
+    var compact = false
     /// Media-Knoten (alt-Text bzw. Media-UUID) → Attachment.
     var resolveAttachment: (ADFAttrs?) -> AttachmentDTO? = { _ in nil }
     /// Thumbnail-Zugriff (löst asynchrones Laden aus, liefert Cache-Treffer).
@@ -16,11 +18,17 @@ struct ADFContentView: View {
     var onSaveAttachment: ((AttachmentDTO) -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
             blockViews(document.content ?? [])
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(baseFont)
+        .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
     }
+
+    /// Schrift des Fließtexts; `baseSize` ist dieselbe Größe für AppKit-Text.
+    private var baseStyle: Font.TextStyle { compact ? .subheadline : .body }
+    private var baseFont: Font { .system(baseStyle) }
+    private var baseSize: CGFloat { compact ? 11 : NSFont.systemFontSize }
 
     // MARK: - Blöcke
 
@@ -54,7 +62,7 @@ struct ADFContentView: View {
                 Text(text)
                     .font(headingFont(level))
                     .textSelection(.enabled)
-                    .padding(.top, 4)
+                    .padding(.top, compact ? 2 : 4)
             )
 
         case "codeBlock":
@@ -62,9 +70,9 @@ struct ADFContentView: View {
             return AnyView(
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(code)
-                        .font(.system(.callout, design: .monospaced))
+                        .font(.system(compact ? .subheadline : .callout, design: .monospaced))
                         .textSelection(.enabled)
-                        .padding(10)
+                        .padding(compact ? 7 : 10)
                 }
                 .background(Color(nsColor: .textBackgroundColor).opacity(0.6),
                             in: RoundedRectangle(cornerRadius: 8))
@@ -123,6 +131,11 @@ struct ADFContentView: View {
                 .background(tint.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             )
 
+        case "blockCard", "embedCard":
+            // Smart Link als eigener Block — wie ein Absatz nur mit dem Link.
+            return paragraphView([ADFNode(type: "inlineCard", text: nil, content: nil,
+                                          marks: nil, attrs: node.attrs)])
+
         case "table":
             return tableView(node)
 
@@ -166,7 +179,6 @@ struct ADFContentView: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: ordered ? "\(start + index)." : "•")
-                            .font(.body)
                             .foregroundStyle(.secondary)
                             .frame(minWidth: 16, alignment: .trailing)
                         VStack(alignment: .leading, spacing: 4) {
@@ -187,16 +199,26 @@ struct ADFContentView: View {
     private func tableView(_ node: ADFNode) -> AnyView {
         let cells = ADFTableLayout.positionedCells(node)
         guard !cells.isEmpty else { return AnyView(EmptyView()) }
-        return AnyView(
-            ADFTableLayout {
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, entry in
-                    tableCell(entry.cell)
-                        .layoutValue(key: ADFTableCellPosition.self, value: entry.position)
-                }
+        let table = ADFTableLayout {
+            ForEach(Array(cells.enumerated()), id: \.offset) { _, entry in
+                tableCell(entry.cell)
+                    .layoutValue(key: ADFTableCellPosition.self, value: entry.position)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
-        )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+
+        // Mehr als drei Spalten passen nicht lesbar in eine Sprechblase:
+        // dann feste Breite und seitlich scrollen.
+        let columns = cells.map { $0.position.column + $0.position.columnSpan }.max() ?? 0
+        if compact, columns > 3 {
+            return AnyView(
+                ScrollView(.horizontal) {
+                    table.frame(width: CGFloat(columns) * 90, alignment: .leading)
+                }
+            )
+        }
+        return AnyView(table)
     }
 
     private func tableCell(_ cell: ADFNode) -> some View {
@@ -242,9 +264,11 @@ struct ADFContentView: View {
         guard let attachment = resolveAttachment(node.attrs) else {
             return AnyView(
                 Label(alt ?? String(localized: "Anhang"), systemImage: "paperclip")
-                    .font(.callout)
+                    .font(compact ? .subheadline : .callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, 10).padding(.vertical, compact ? 4 : 6)
                     .background(.quaternary.opacity(0.3), in: Capsule())
             )
         }
@@ -273,13 +297,14 @@ struct ADFContentView: View {
     private func paragraphView(_ nodes: [ADFNode]) -> AnyView {
         let lines = splitAtHardBreaks(nodes)
         let blocks: [AnyView] = lines.compactMap { line in
-            if let link = soleLink(in: line) {
+            // In Sprechblasen kein Chip: mit seiner Trefferfläche zu hoch.
+            if !compact, let link = soleLink(in: line) {
                 return AnyView(LinkChip(url: link.url, label: link.label))
             }
             // Links im Fließtext: AppKit-Text mit Zeigehand und verlässlichem
             // Klick (siehe LinkTextView).
             if line.contains(where: { $0.containsLink }) {
-                return AnyView(LinkTextView(text: ADFAttributedBuilder().inline(line)))
+                return AnyView(LinkTextView(text: ADFAttributedBuilder(size: baseSize).inline(line)))
             }
             let text = inlineText(line)
             if text.characters.isEmpty { return nil }
@@ -348,7 +373,7 @@ struct ADFContentView: View {
         case "mention":
             var piece = AttributedString(node.attrs?.text ?? "@?")
             piece.foregroundColor = .accentColor
-            piece.font = .body.weight(.semibold)
+            piece.font = baseFont.weight(.semibold)
             result += piece
         case "emoji":
             result += AttributedString(node.attrs?.text ?? node.attrs?.shortName ?? "")
@@ -364,20 +389,20 @@ struct ADFContentView: View {
                 var piece = AttributedString(label)
                 piece.link = url
                 piece.foregroundColor = .accentColor
-                piece.font = .body.weight(.medium)
+                piece.font = baseFont.weight(.medium)
                 piece.backgroundColor = Color.accentColor.opacity(0.1)
                 result += piece
             }
         case "date":
             if let label = node.rawAttrs?["timestamp"]?.stringValue.flatMap(AppTime.adfDateLabel) {
                 var piece = AttributedString(label)
-                piece.font = .body.weight(.medium)
+                piece.font = baseFont.weight(.medium)
                 piece.backgroundColor = Color.secondary.opacity(0.12)
                 result += piece
             }
         case "status":
             var piece = AttributedString(" \(node.attrs?.text ?? "?") ")
-            piece.font = .callout.weight(.semibold)
+            piece.font = (compact ? Font.caption : .callout).weight(.semibold)
             piece.foregroundColor = .secondary
             piece.backgroundColor = Color.secondary.opacity(0.15)
             result += piece
@@ -395,7 +420,7 @@ struct ADFContentView: View {
             case "strong": isBold = true
             case "em": isItalic = true
             case "code":
-                piece.font = .system(.body, design: .monospaced)
+                piece.font = .system(baseStyle, design: .monospaced)
                 piece.backgroundColor = Color.primary.opacity(0.06)
             case "link":
                 if let href = mark.attrs?.href ?? mark.attrs?.url, let url = URL(string: href) {
@@ -409,15 +434,22 @@ struct ADFContentView: View {
                 break
             }
         }
-        if isBold && isItalic { piece.font = .body.bold().italic() }
-        else if isBold { piece.font = .body.bold() }
-        else if isItalic { piece.font = .body.italic() }
+        if isBold && isItalic { piece.font = baseFont.bold().italic() }
+        else if isBold { piece.font = baseFont.bold() }
+        else if isItalic { piece.font = baseFont.italic() }
         return piece
     }
 
     // MARK: - Helpers
 
     private func headingFont(_ level: Int) -> Font {
+        if compact {
+            switch level {
+            case 1: return .headline
+            case 2: return .callout.weight(.semibold)
+            default: return baseFont.weight(.semibold)
+            }
+        }
         switch level {
         case 1: return .title.weight(.semibold)
         case 2: return .title2.weight(.semibold)
@@ -677,7 +709,7 @@ struct FlowLayoutLite: Layout {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = fittingSize(subview, maxWidth: maxWidth)
             if x > 0, x + size.width > maxWidth {
                 x = 0
                 y += rowHeight + spacing
@@ -689,10 +721,17 @@ struct FlowLayoutLite: Layout {
         return CGSize(width: maxWidth == .infinity ? x : maxWidth, height: y + rowHeight)
     }
 
+    /// Natürliche Größe, aber nie breiter als die Zeile.
+    private func fittingSize(_ subview: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        guard size.width > maxWidth else { return size }
+        return subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+    }
+
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = fittingSize(subview, maxWidth: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += rowHeight + spacing

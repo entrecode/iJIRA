@@ -20,6 +20,11 @@ Neue Änderungen kommen unter **Unreleased**; beim Release verschiebt
 - **Listen mit Links:** Enthielt ein Listenpunkt oder eine Aufgabe einen Link,
   stand der Aufzählungspunkt, die Ziffer oder die Checkbox eine Zeile über dem
   Text. Jetzt stehen beide wieder auf einer Höhe.
+- **Kommentare im Newsfeed:** Im Glocken-Popover klebten Überschriften am
+  folgenden Text, Listen hatten weder Punkte noch Ziffern, und Trennlinien,
+  Panels, Datum, Status und Anhänge fehlten. Kommentare sehen dort jetzt aus wie
+  in der Issue-Ansicht, nur kompakter. Auch in Vorschau und Mitteilungen steht
+  nach Überschriften ein Umbruch.
 
 ## [1.6.1] – 2026-12-07
 

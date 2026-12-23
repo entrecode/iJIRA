@@ -157,8 +157,7 @@ extension ADFNode {
     }
 }
 
-/// AppKit-Gegenstück zu `ADFContentView.inlineText` bzw. `attributedText()`
-/// (`ADFRendering.swift`) für `LinkTextView`. Gleiche Gestaltung, nur mit
+/// AppKit-Gegenstück zu `ADFContentView.inlineText` für `LinkTextView`. Gleiche Gestaltung, nur mit
 /// AppKit-Attributen — SwiftUI-Fonts lassen sich nicht in `NSFont` wandeln.
 struct ADFAttributedBuilder {
     /// Schriftgröße in pt (13 = `.body`, 11 = `.subheadline`).
@@ -185,62 +184,6 @@ struct ADFAttributedBuilder {
         return out
     }
 
-    /// Ganzes Dokument kompakt (Sprechblasen im Newsfeed) — Aufbau wie
-    /// `ADFNode.attributedText()`.
-    func document(_ node: ADFNode) -> NSAttributedString {
-        let out = NSMutableAttributedString()
-        build(node, into: out)
-        while out.string.hasSuffix("\n") {
-            out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1))
-        }
-        return out
-    }
-
-    private func build(_ node: ADFNode, into out: NSMutableAttributedString) {
-        var skipContent = false
-        switch node.type {
-        case "text", "mention", "emoji", "hardBreak", "inlineCard", "status":
-            appendInline(node, to: out)
-            skipContent = true
-        case "codeBlock":
-            let code = node.content?.map { $0.plainText() }.joined(separator: "\n") ?? ""
-            out.append(NSAttributedString(string: code + "\n", attributes: [
-                .font: font(monospaced: true), .foregroundColor: NSColor.labelColor,
-            ]))
-            skipContent = true
-        case "tableRow":
-            for (index, cell) in (node.content ?? []).enumerated() {
-                if index > 0 {
-                    out.append(NSAttributedString(string: "  │  ", attributes: [
-                        .font: font(), .foregroundColor: NSColor.secondaryLabelColor,
-                    ]))
-                }
-                let cellText = NSMutableAttributedString()
-                build(cell, into: cellText)
-                while cellText.string.hasSuffix("\n") {
-                    cellText.deleteCharacters(in: NSRange(location: cellText.length - 1, length: 1))
-                }
-                if cell.type == "tableHeader" {
-                    cellText.addAttribute(.font, value: font(weight: .bold),
-                                          range: NSRange(location: 0, length: cellText.length))
-                }
-                out.append(cellText)
-            }
-            out.append(plain("\n"))
-            skipContent = true
-        case "taskItem":
-            out.append(plain(node.attrs?.state == "DONE" ? "☑ " : "☐ "))
-        default:
-            break
-        }
-        if !skipContent {
-            node.content?.forEach { build($0, into: out) }
-        }
-        if node.type == "paragraph" || node.type == "taskItem" {
-            out.append(plain("\n"))
-        }
-    }
-
     private func appendInline(_ node: ADFNode, to out: NSMutableAttributedString) {
         switch node.type {
         case "text":
@@ -264,6 +207,14 @@ struct ADFAttributedBuilder {
                 .link: url,
                 .toolTip: raw,
             ]))
+        case "date":
+            if let label = node.rawAttrs?["timestamp"]?.stringValue.flatMap(AppTime.adfDateLabel) {
+                out.append(NSAttributedString(string: label, attributes: [
+                    .font: font(weight: .medium),
+                    .foregroundColor: NSColor.labelColor,
+                    .backgroundColor: NSColor.secondaryLabelColor.withAlphaComponent(0.12),
+                ]))
+            }
         case "status":
             out.append(NSAttributedString(string: " \(node.attrs?.text ?? "?") ", attributes: [
                 .font: NSFont.systemFont(ofSize: size - 1, weight: .semibold),

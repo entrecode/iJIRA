@@ -95,7 +95,7 @@ struct ChangeItem: Decodable, Sendable {
 
 /// ADF-Knoten inkl. Marks (Link/Bold/…) und Attrs (Mention/Emoji). `Codable`,
 /// damit wir das Roh-ADF für reiches Rendering wieder serialisieren können.
-/// Die SwiftUI-Darstellung (`attributedText()`) liegt in `ADFRendering.swift`.
+/// Die SwiftUI-Darstellung ist `ADFContentView`.
 struct ADFNode: Codable, Sendable {
     let type: String?
     let text: String?
@@ -129,13 +129,22 @@ struct ADFNode: Codable, Sendable {
             if let url = attrs?.url {
                 out += url.range(of: "/browse/").map { String(url[$0.upperBound...].prefix { $0 != "?" && $0 != "#" }) } ?? url
             }
+        case "status":
+            out += attrs?.text ?? ""
+        case "date":
+            out += rawAttrs?["timestamp"]?.stringValue.flatMap(AppTime.adfDateLabel) ?? ""
         default:
             if let text { out += text }
         }
         content?.forEach { $0.append(into: &out) }
-        // taskItem trägt Inline-Inhalt direkt (ohne Absatz) — sonst kleben
-        // aufeinanderfolgende Aufgaben aneinander.
-        if type == "paragraph" || type == "taskItem" { out += "\n" }
+        // Blöcke, die Inline-Inhalt direkt tragen — ohne Umbruch klebte der
+        // folgende Block daran.
+        switch type {
+        case "paragraph", "heading", "codeBlock", "taskItem", "decisionItem", "blockCard", "embedCard":
+            out += "\n"
+        default:
+            break
+        }
     }
 }
 

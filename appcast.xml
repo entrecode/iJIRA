@@ -3,14 +3,34 @@
     <channel>
         <title>iJIRA</title>
         <item>
-            <title>1.6.1</title>
-            <pubDate>Mon, 07 Dec 2026 09:55:37 +0100</pubDate>
+            <title>1.6.2</title>
+            <pubDate>Wed, 23 Dec 2026 15:19:34 +0100</pubDate>
             <link>https://github.com/entrecode/iJIRA</link>
-            <sparkle:version>88</sparkle:version>
-            <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+            <sparkle:version>95</sparkle:version>
+            <sparkle:shortVersionString>1.6.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[
+            <description sparkle:format="markdown"><![CDATA[# iJIRA 1.6.2
+
+### Geändert
+
+- **Update-Hinweise:** Der Update-Dialog zeigt alle Neuerungen seit der
+  installierten Version, nicht nur die der neuesten. Beim Update auf diese
+  Version stehen einmalig noch alle Versionen seit 1.1.1 untereinander.
+
+### Behoben
+
+- **Listen mit Links:** Enthielt ein Listenpunkt oder eine Aufgabe einen Link,
+  stand der Aufzählungspunkt, die Ziffer oder die Checkbox eine Zeile über dem
+  Text. Jetzt stehen beide wieder auf einer Höhe.
+- **Kommentare im Newsfeed:** Im Glocken-Popover klebten Überschriften am
+  folgenden Text, Listen hatten weder Punkte noch Ziffern, und Trennlinien,
+  Panels, Datum, Status und Anhänge fehlten. Kommentare sehen dort jetzt aus wie
+  in der Issue-Ansicht, nur kompakter. Auch in Vorschau und Mitteilungen steht
+  nach Überschriften ein Umbruch.
+
+# iJIRA 1.6.1
+
 ### Behoben
 
 - **Abgeschnittene Kommentare:** Je nach Fensterbreite kürzte die
@@ -18,18 +38,8 @@
   Zeile mit „…“, darunter blieb eine Lücke. Text bricht jetzt bei jeder Breite
   vollständig um, auch in Beschreibung und Testplan.
 
-]]></description>
-            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.6.1/iJIRA-1.6.1.zip" length="4125460" type="application/octet-stream" sparkle:edSignature="LqrwJj1368+NsLA7ABUbOCz3bOLU658luc7h8az+NvfqIEkslAxIesPTAhSwsHQyc4CTRiYhoCkN+Gp+G9lzDw=="/>
-        </item>
-        <item>
-            <title>1.6.0</title>
-            <pubDate>Fri, 04 Dec 2026 16:22:54 +0100</pubDate>
-            <link>https://github.com/entrecode/iJIRA</link>
-            <sparkle:version>83</sparkle:version>
-            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[
+# iJIRA 1.6.0
+
 ### Neu
 
 - **Sechs Sprachen:** iJIRA gibt es jetzt auf Deutsch, Englisch, Spanisch,
@@ -113,18 +123,8 @@
 - **Boards mit mehr als 100 eigenen Issues** werden weitergeblättert statt
   abgeschnitten.
 
-]]></description>
-            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.6.0/iJIRA-1.6.0.zip" length="4124657" type="application/octet-stream" sparkle:edSignature="1GJtJOGHj9uOy2fAobJVtQNnN/J0J1anl0o0nm8P3qwT6UKaY2D1btISd41qByGM256xXxF0rm73XApaAWHmDA=="/>
-        </item>
-        <item>
-            <title>1.5.0</title>
-            <pubDate>Fri, 04 Dec 2026 11:01:03 +0100</pubDate>
-            <link>https://github.com/entrecode/iJIRA</link>
-            <sparkle:version>76</sparkle:version>
-            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[
+# iJIRA 1.5.0
+
 ### Neu
 
 - **Newsfeed im Hauptfenster:** Eine Glocke oben rechts im Hauptfenster öffnet
@@ -140,7 +140,7 @@
 ### Geändert
 
 - **Mentions und Anhänge im Editor:** Beim Schreiben erscheinen @-Erwähnungen
-  und hineingezogene Dateien wie im fertigen Kommentar, als „@Name“ bzw. mit
+  und hineingezogene Dateien wie im fertigen Kommentar, als `@Name` bzw. mit
   Büroklammer und Dateiname statt als Markdown-Syntax. Sie verhalten sich wie
   ein Zeichen: Der Cursor springt über sie hinweg, ⌫ entfernt sie ganz.
 - **Mitwachsendes Eingabefeld:** Das Kommentarfeld (Issue-Ansicht und
@@ -158,8 +158,96 @@
   zugeordnet und lassen sich öffnen. Kennt macOS keine App für den Dateityp,
   zeigt der Finder die Datei.
 
+# iJIRA 1.4.0
+
+### Neu
+
+- **Zurück-Button:** Ganz links in der Kopfzeile des Hauptfensters geht es zur
+  vorherigen Ansicht zurück, auch über mehrere Schritte, z. B. vom verlinkten
+  Issue zurück zum vorherigen Issue und weiter zu Review & Plan. Gedrückt
+  halten zeigt den Verlauf zum direkten Springen. Dazu ⌘[ / ⌘] (Menü
+  „Ansicht“) und die Seitentasten der Maus.
+- **Board und Review & Plan merken sich die Scrollposition:** Beim
+  Zurückkehren, egal ob per Zurück, Umschalter oder ⌘1–3, steht alles wie
+  verlassen. In Review & Plan bleiben auch auf- und zugeklappte Themen erhalten.
+- **⌘-Klick öffnet ein neues Fenster:** Auf Issue-Links, Karten und Zeilen
+  öffnet ⌘-Klick (wie bisher ⌥-Klick) das Issue als Einzelfenster. ⌘-Klick auf
+  Zurück öffnet das vorherige Issue im neuen Fenster.
+- **Testplan in der Issue-Ansicht:** Ist das Testplan-Feld gefüllt, erscheint
+  es als eigene Karte unter der Beschreibung und lässt sich wie die
+  Beschreibung bearbeiten. Ist es leer, lässt es sich über „+ Testplan“ anlegen.
+- **Kommentar-Entwürfe bleiben erhalten:** Ein angefangener Kommentar ist nach
+  dem Verlassen des Issues weiterhin da, solange die App läuft, auch zwischen
+  Menüleiste und Hauptfenster.
+
+### Geändert
+
+- **Aufgeräumte Kopfzeile:** Die leere Fläche links in der Kopfzeile von
+  Hauptfenster und Issue-Fenstern ist weg; Zurück-Button bzw. Issue-Key stehen
+  jetzt ganz links.
+
+# iJIRA 1.3.0
+
+### Neu
+
+- **Archivierte Issues erkennbar:** Ein Banner über dem Titel zeigt an, wenn
+  ein Issue archiviert ist (wann und von wem). Solange es archiviert ist, sind
+  alle Eingabefelder gesperrt. Mit „Aus dem Archiv holen“ lässt es sich direkt
+  wiederherstellen.
+
+### Behoben
+
+- **Falscher Anmeldefehler:** Fehlte nur die Berechtigung für eine Aktion
+  (HTTP 403, z. B. bei archivierten Issues), meldete die App „Anmeldung
+  fehlgeschlagen – E-Mail oder API-Token prüfen“. Jetzt erscheint Jiras
+  eigentliche Fehlermeldung.
+
+- **Update-Dialog auf Deutsch:** Der Update-Dialog (Sparkle) erschien auf
+  Englisch, weil die App macOS gegenüber nur Englisch als Sprache angab.
+  iJIRA ist jetzt als deutschsprachig ausgewiesen; damit erscheinen auch
+  System-Texte wie Standard-Menüeinträge auf Deutsch. Wirkt ab dem Update
+  *nach* dieser Version — den Dialog zeigt immer die gerade installierte App.
+
+# iJIRA 1.2.0
+
+### Hinzugefügt
+
+- **Tabellen:** Tabellen in Beschreibungen und Kommentaren werden jetzt als
+  echte Tabelle dargestellt statt als Hinweis „bitte im Web ansehen" — mit
+  Kopfzeile, Zeilenumbruch in langen Zellen, verbundenen Zellen und
+  Zellfarben. In der Menüleiste erscheinen sie kompakt Zeile für Zeile.
+- **Markdown-Tabellen schreiben:** Eine Markdown-Tabelle (`| a | b |` mit
+  `|---|---|`-Trennzeile) in Kommentar, Beschreibung oder neuem Issue wird zur
+  echten Jira-Tabelle — im Web wie in iJIRA. Beim Bearbeiten der Beschreibung
+  erscheinen vorhandene Tabellen als Markdown-Tabelle an ihrer Stelle (statt
+  ans Ende zu rücken); nur Tabellen mit verbundenen oder eingefärbten Zellen
+  bleiben unverändert erhalten. Im Editor sind Tabellenzeilen monospaced.
+- **Mehr Markdown:** Eingefügtes Markdown kommt jetzt so in Jira an, wie es
+  gemeint ist: verschachtelte Listen per Einrückung, Aufgabenlisten
+  (`- [ ]` / `- [x]`), Listen ab beliebiger Nummer, `~~durchgestrichen~~`,
+  `_kursiv_`/`__fett__`/`***beides***`, verschachtelte Formatierung
+  (**fett mit `code`**), Escapes (`\*`), `~~~`-Code-Blöcke, `***`/`___` als
+  Trennlinie, `<br>` und `<https://…>`. `snake_case` und `5 * 3` bleiben Text.
+  Aufgabenlisten werden auch in iJIRA dargestellt.
+
+### Behoben
+
+- **Beschreibung bearbeiten:** Text, der wie Formatierung aussieht (`*`,
+  `_` am Wortrand, „1." oder „-" am Zeilenanfang), wird beim Öffnen des
+  Editors escaped und beim Speichern nicht mehr ungewollt zu Liste oder
+  Kursivschrift. Zeilenumbrüche in Listenpunkten und verschachtelte Listen
+  überstehen das Speichern.
+
+# iJIRA 1.1.1
+
+### Behoben
+
+- **Components im „Neues Issue"-Dialog abwählbar:** Im Components-Dropdown des
+  Anlegen-Dialogs ließen sich einmal gewählte Komponenten nicht wieder
+  abwählen — nur neue hinzufügen. Die Einträge sind jetzt native abhakbare
+  Menüpunkte, An- und Abwählen funktioniert in beide Richtungen.
 ]]></description>
-            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.5.0/iJIRA-1.5.0.zip" length="3915633" type="application/octet-stream" sparkle:edSignature="9BY50CXcGvQB/ViNdgtLm+wkAlBj5LHEKhXF5ETjBYYMF3rBmOJmZ9hOJvUj6slebRdDRvXfWkiyC8q4I3asDw=="/>
+            <enclosure url="https://github.com/entrecode/iJIRA/releases/download/1.6.2/iJIRA-1.6.2.zip" length="4126581" type="application/octet-stream" sparkle:edSignature="5xSdqtEstrRYONAu5SRK2WG1byRSAqt8TeWUwOtT+NsjmPITNsLiGg8QBjMT01OeyKRLWVeFaHH0NmYt0+UvAA=="/>
         </item>
     </channel>
 </rss>
